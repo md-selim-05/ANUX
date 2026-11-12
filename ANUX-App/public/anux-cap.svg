@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title">
+  <title id="title">ANUX cap</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#211836"/>
+      <stop offset="1" stop-color="#0d0a15"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#44365f"/>
+      <stop offset="1" stop-color="#191522"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" rx="28" fill="url(#background)"/>
+  <path d="M133 296c10-105 83-174 187-174s177 69 187 174l-187 39z" fill="url(#cap)" stroke="#645080" stroke-width="6"/>
+  <path d="M133 296c130 37 244 37 374 0 39 5 64 23 71 48-130 71-381 71-516 0 8-25 32-43 71-48z" fill="#171321" stroke="#645080" stroke-width="6"/>
+  <path d="M320 123v178" stroke="#67558b" stroke-width="4"/>
+  <g transform="translate(290 185) scale(0.95)">
+    <rect x="3" y="3" width="58" height="58" rx="18" fill="#171126" stroke="#483568" stroke-width="2"/>
+    <path d="M32 13 12 49h10l10-19 10 19h10L32 13Z" fill="#a98ae8"/>
+    <path d="M32 39h18v8H32z" fill="#35bd70"/>
+    <circle cx="49" cy="19" r="4" fill="#35bd70"/>
+  </g>
+</svg>

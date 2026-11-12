@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String       @id @default(cuid())
+  username             String
+  email                String       @unique
+  password             String
+  avatar               String       @default("https://firebasestorage.googleapis.com/v0/b/x-next-e5030.appspot.com/o/default%20profile.png?alt=media&token=30c25630-f81e-41a3-97c3-e531c4e66825")
+  userType             String       @default("user")
+  bio                  String?
+  country              String?
+  university           String?
+  github               String?
+  linkdin              String       @default("")
+  verifyCode           String
+  verifyCodeExpiry     DateTime
+  isVerified           Boolean      @default(false)
+  forgetPasswordExpiry DateTime?
+  solvedProblems       Int          @default(0)
+  skills               String[]     @default([])
+  learningPlan         Json?
+  solutions            Solution[]
+  submissions          Submission[]
+  solvedQuestions      Problem[]    @relation("SolvedProblems")
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  @@index([username])
+}
+
+model Problem {
+  id               String       @id @default(cuid())
+  title            String       @unique
+  level            String
+  description      String
+  examples         String
+  constraints      String
+  testCases        Json
+  like             Int          @default(0)
+  dislike          Int          @default(0)
+  topics           String
+  companies        String?
+  similarQuestions String[]     @default([])
+  solutions        Solution[]
+  submissions      Submission[]
+  solvedBy         User[]       @relation("SolvedProblems")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([level])
+}
+
+model Submission {
+  id         String   @id @default(cuid())
+  userId     String
+  problemId  String
+  status     String
+  language   String
+  time       Float
+  memory     Float
+  sourceCode String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem    Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([userId, problemId, createdAt])
+}
+
+model Solution {
+  id          String   @id @default(cuid())
+  userId      String
+  problemId   String
+  tags        String[] @default([])
+  title       String
+  explanation String
+  sourceCode  String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem     Problem  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([problemId, createdAt])
+  @@index([userId, createdAt])
+}

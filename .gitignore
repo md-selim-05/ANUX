@@ -1,0 +1,62 @@
+# Environment files and secrets
+.env*
+*.env
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+
+# JavaScript dependencies and generated output
+node_modules/
+.pnp
+.pnp.*
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python virtual environments, caches, and test output
+venv/
+.venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache/
+tmp/
+temp/
+
+# Local database backups and runtime database files
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+*.sql.gz
+postgres_data/
+
+# Private keys and local machine metadata
+*.pem
+*.key
+*.p12
+*.pfx
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

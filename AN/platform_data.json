@@ -1,0 +1,45 @@
+{
+  "users": {
+    "abcd": {
+      "salt": "54d771ba6bcae8e8",
+      "pw": "38dcab20ff5b8d5eb4d480cc93c878ff1ef2cd24b0cb05bed1b4c2114da4e3a5",
+      "chat": [
+        {
+          "role": "user",
+          "content": "I WANT TO LEARN C++ IN 2 MONTHS"
+        },
+        {
+          "role": "assistant",
+          "content": "Something went wrong. Please try again."
+        },
+        {
+          "role": "user",
+          "content": "learn c++ in 1 month"
+        },
+        {
+          "role": "assistant",
+          "content": "Something went wrong. Please try again."
+        },
+        {
+          "role": "user",
+          "content": "dsa in 3 months"
+        },
+        {
+          "role": "assistant",
+          "content": "How many hours per day can you dedicate to studying DSA?"
+        },
+        {
+          "role": "user",
+          "content": "2-3 hrs"
+        },
+        {
+          "role": "assistant",
+          "content": "Great! Based on a 3\u2011month (12\u2011week) timeline and about 2\u20113\u202fhours daily, here's a concise 4\u2011phase plan covering C++ fundamentals, core data structures, key algorithms, and interview\u2011ready topics. Open your Dashboard to see the detailed schedule and start tracking your progress."
+        }
+      ],
+      "plan": null,
+      "done": [],
+      "plan_start": "2026-11-12"
+    }
+  }
+}

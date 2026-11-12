@@ -1,0 +1,8 @@
+"use client";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { Compass, Search } from 'lucide-react';
+import React from 'react';
+import { Input } from './ui/input';
+export default function DiscussPageSideBox() {
+    return (_jsxs("div", { className: "w-[20%] h-full flex flex-col items-center px-4 py-8", children: [_jsxs("div", { className: "w-full rounded-full overflow-hidden flex gap-1 items-center px-4 bg-input", children: [_jsx(Search, { className: 'resize-custom w-5 text-gray-400' }), _jsx(Input, { placeholder: 'Search', className: 'customTransparent border-none outline-none focus-visible:ring-[0px]' })] }), _jsxs("div", { className: "w-full h-[32rem] border-2 rounded-md mt-4 p-3", children: [_jsxs("div", { className: "flex items-center gap-2 pb-4", children: [_jsx(Compass, { className: 'resize-custom w-5' }), _jsx("h3", { className: "text-lg", children: "Explore" })] }), _jsx("p", { className: "text-gray-500 py-3", children: "#Interview" }), _jsx("h2", { className: "line-clamp-2", children: "Oracle On-Campus Interview Experience | Google vs Atlasian" }), _jsx("p", { className: "text-gray-500 py-3", children: "#Compensetion" }), _jsx("h2", { className: "line-clamp-2", children: "Oracle On-Campus Interview Experience | Google vs Atlasian" }), _jsx("p", { className: "text-gray-500 py-3", children: "#Career" }), _jsx("h2", { className: "line-clamp-2", children: "Oracle On-Campus Interview Experience | Google vs Atlasian" }), _jsx("p", { className: "text-gray-500 py-3", children: "#Google" }), _jsx("h2", { className: "line-clamp-2", children: "Oracle On-Campus Interview Experience | Google vs Atlasian" }), _jsx("p", { className: "text-emerald-600 cursor-pointer pt-6", children: "Show More" })] })] }));
+}

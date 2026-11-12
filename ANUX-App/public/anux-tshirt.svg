@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title">
+  <title id="title">ANUX shirt</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#211836"/>
+      <stop offset="1" stop-color="#0d0a15"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#39304c"/>
+      <stop offset="1" stop-color="#181422"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" rx="28" fill="url(#background)"/>
+  <path d="m223 89 52-28h90l52 28 92 43-42 91-50-22v190H203V201l-50 22-42-91z" fill="url(#shirt)" stroke="#5d4b7f" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M274 61c4 30 18 45 46 45s42-15 46-45" fill="none" stroke="#67558b" stroke-width="8"/>
+  <g transform="translate(291 193) scale(0.9)">
+    <rect x="3" y="3" width="58" height="58" rx="18" fill="#171126" stroke="#483568" stroke-width="2"/>
+    <path d="M32 13 12 49h10l10-19 10 19h10L32 13Z" fill="#a98ae8"/>
+    <path d="M32 39h18v8H32z" fill="#35bd70"/>
+    <circle cx="49" cy="19" r="4" fill="#35bd70"/>
+  </g>
+  <text x="320" y="316" fill="#eee8ff" font-family="Arial,sans-serif" font-size="29" font-weight="700" text-anchor="middle" letter-spacing="5">ANUX</text>
+</svg>
