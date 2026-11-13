@@ -1,160 +1,431 @@
+
 "use client";
-import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import React, { useEffect, useState } from 'react';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup, } from "@/components/ui/resizable";
-import ProblemPageNavigation from '@/components/ProblemPageNavigation';
+
+import React, { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+
+import {
+    ResizableHandle,
+    ResizablePanel,
+    ResizablePanelGroup,
+} from "@/components/ui/resizable";
+
 import { ScrollArea } from "@/components/ui/scroll-area";
-import ProblemSideFooter from '@/components/ProblemPageSideFooter';
-import { useParams } from 'next/navigation.js';
-import { databaseId } from '@/schemas/similarQuestionSchema';
-import { toast } from 'sonner';
-import axios from 'axios';
 import { Skeleton } from "@/components/ui/skeleton";
-import ProblemPageDescription from '@/components/ProblemPageDescription';
-import ProblemPageCodeEditor from '@/components/ProblemPageCodeEditor';
-import { useTheme } from 'next-themes';
-import { Button } from '@/components/ui/button';
-import { CloudUpload, Loader2, Play, Sparkles } from 'lucide-react';
-import { useSession } from 'next-auth/react';
-import { codeRunValidation } from '@/schemas/codeRunSchema';
-import ProblemPageSoluction from '@/components/ProblemPageSoluction';
-import ProblemPageSubmission from '@/components/ProblemPageSubmission';
-import ProblemPageTestResult from '@/components/ProblemPageTestResult';
-import { codeSubmissionValidation } from '@/schemas/codeSubmissionSchema';
-import ProblemPageAiTab from '@/components/ProblemPageAiTab';
+import { Button } from "@/components/ui/button";
+
+import ProblemPageNavigation from "@/components/ProblemPageNavigation";
+import ProblemSideFooter from "@/components/ProblemPageSideFooter";
+import ProblemPageDescription from "@/components/ProblemPageDescription";
+import ProblemPageCodeEditor from "@/components/ProblemPageCodeEditor";
+import ProblemPageSoluction from "@/components/ProblemPageSoluction";
+import ProblemPageSubmission from "@/components/ProblemPageSubmission";
+import ProblemPageTestResult from "@/components/ProblemPageTestResult";
+import ProblemPageAiTab from "@/components/ProblemPageAiTab";
+
+import { databaseId } from "@/schemas/similarQuestionSchema";
+import { codeRunValidation } from "@/schemas/codeRunSchema";
+import { codeSubmissionValidation } from "@/schemas/codeSubmissionSchema";
+
+import { useTheme } from "next-themes";
+import { useSession } from "next-auth/react";
+
+import {
+    CloudUpload,
+    Loader2,
+    Play,
+    Sparkles,
+} from "lucide-react";
+
+import { toast } from "sonner";
+import axios from "axios";
 import confetti from "canvas-confetti";
+
 export default function Page() {
-    const [mounted, setMounted] = useState(false);
-    const pathname = useParams();
-    const { problemId } = pathname;
+    const params = useParams();
+    const problemId = params?.problemId;
+
     const { theme } = useTheme();
-    const { data: session, status } = useSession();
+    const { data: session } = useSession();
+
+    // Application state
+    const [mounted, setMounted] = useState(false);
+
     const [problemInfo, setProblemInfo] = useState(null);
+
+    // Code editor state
     const [sourceCode, setSourceCode] = useState("");
     const [selectedLanguage, setSelectedLanguage] = useState("C++");
     const [selectedLanguageCode, setSelectedLanguageCode] = useState(54);
+
+    // Execution state
     const [isCodeRunning, setIsCodeRunning] = useState(false);
     const [isSubmitLoading, setIsSubmitLoading] = useState(false);
+
+    // Navigation and result state
     const [currentTab, setCurrentTab] = useState("description");
     const [codeOutput, setCodeOutput] = useState(null);
     const [submissionOutput, setSubmissionOutput] = useState(null);
+
+    // Initialize component
     useEffect(() => {
         setMounted(true);
     }, []);
+
+    // Fetch problem details
     useEffect(() => {
+        if (!mounted || !problemId) return;
+
+        let cancelled = false;
+
         const fetchProblemDetails = async () => {
-            if (!mounted)
-                return null;
             try {
                 const parsedData = databaseId.safeParse(problemId);
+
                 if (!parsedData.success) {
-                    console.log("Invalid Problem Id: ", problemId);
-                    toast.error("Invalid Problem Id");
+                    toast.error("Invalid Problem ID");
+                    console.error("Invalid Problem ID:", problemId);
                     return;
                 }
-                const res = await axios.get(`/api/problem/get-problem?problemId=${problemId}`);
+
+                const res = await axios.get(
+                    `/api/problem/get-problem?problemId=${encodeURIComponent(problemId)}`
+                );
+
+                if (cancelled) return;
+
                 setProblemInfo(res.data.problem || null);
-            }
-            catch (error) {
+
+                // Reset editor and results when opening another problem
+                setSourceCode("");
+                setCodeOutput(null);
+                setSubmissionOutput(null);
+                setCurrentTab("description");
+
+            } catch (error) {
+                if (cancelled) return;
+
                 if (axios.isAxiosError(error) && error.response) {
-                    toast.error(error.response.data.message);
-                    console.log("Problem fetching route error: ", error.response.data.message);
-                }
-                else {
-                    toast.error("Error while fetching error");
-                    console.log("Error while fetching error: ", error);
+                    toast.error(
+                        error.response.data.message ||
+                        "Unable to fetch problem details"
+                    );
+
+                    console.error(
+                        "Problem fetching route error:",
+                        error.response.data.message
+                    );
+                } else {
+                    toast.error("Error while fetching problem details");
+                    console.error("Problem fetching error:", error);
                 }
             }
         };
+
         fetchProblemDetails();
-    }, [mounted]);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [mounted, problemId]);
+
+    // Run code against test cases
     const handleCodeRun = async () => {
-        if (!problemInfo || !session)
+        if (!problemInfo || !session) {
+            toast.error("Please login to run your code");
             return;
+        }
+
         setIsCodeRunning(true);
         setCurrentTab("testResult");
         setCodeOutput(null);
         setSubmissionOutput(null);
+
         try {
             const data = {
-                sourceCode: sourceCode,
+                sourceCode,
                 languageId: selectedLanguageCode,
-                testCases: problemInfo.testCases
+                testCases: problemInfo.testCases,
             };
+
             const parsedData = codeRunValidation.safeParse(data);
+
             if (!parsedData.success) {
                 toast.error(parsedData.error.issues[0].message);
-                console.log(parsedData.error.issues[0].message);
+                console.error(parsedData.error.issues[0].message);
                 return;
             }
-            const res = await axios.post("/api/code/run-code", data);
-            toast.success("Code run successfully");
-            console.log("codeoutput: ", res.data.results);
+
+            const res = await axios.post(
+                "/api/code/run-code",
+                data
+            );
+
+            toast.success("Code executed successfully");
+
+            console.log("Code output:", res.data.results);
+
             setCodeOutput(res.data.results ?? null);
-        }
-        catch (error) {
+
+        } catch (error) {
             if (axios.isAxiosError(error) && error.response) {
-                console.log("Code run error: ", error.response.data.message || "Please check your code and try again. You can also ask the ANUX assistant for help.");
-                toast.error(error.response.data.message || "Please check your code and try again. You can also ask the ANUX assistant for help.");
+                const message =
+                    error.response.data.message ||
+                    "Please check your code and try again. You can also ask the ANUX assistant for help.";
+
+                console.error("Code run error:", message);
+                toast.error(message);
+
                 setCurrentTab("chatBot");
-            }
-            else {
-                console.log("Error while running the code", error);
+            } else {
+                console.error("Error while running code:", error);
                 toast.error("Error while running the code");
             }
-        }
-        finally {
+        } finally {
             setIsCodeRunning(false);
         }
     };
+
+    // Celebration animation after submission
     const showConfetti = () => {
         confetti({
             particleCount: 200,
             spread: 100,
-            origin: { y: 0.65 },
+            origin: {
+                y: 0.65,
+            },
         });
     };
+
+    // Submit code
     const handleCodeSubmission = async () => {
-        if (!problemInfo || !session)
+        if (!problemInfo || !session) {
+            toast.error("Please login to submit your code");
             return;
+        }
+
         setIsSubmitLoading(true);
+
         try {
             const data = {
-                userId: session?.user._id,
+                userId: session?.user?._id,
                 language: selectedLanguage,
                 problemId: problemInfo._id,
                 sourceCode,
                 languageId: selectedLanguageCode,
-                testCases: problemInfo.testCases
+                testCases: problemInfo.testCases,
             };
+
             const parsedData = codeSubmissionValidation.safeParse(data);
+
             if (!parsedData.success) {
                 toast.error(parsedData.error.issues[0].message);
-                console.log(parsedData.error.issues[0].message);
+                console.error(parsedData.error.issues[0].message);
                 return;
             }
-            const res = await axios.post("/api/code/submit-code", data);
+
+            const res = await axios.post(
+                "/api/code/submit-code",
+                data
+            );
+
             toast.success("Code submitted successfully");
+
             showConfetti();
-            console.log("Code submitted successfully: ", res.data.submissionOutput);
+
+            console.log(
+                "Code submitted successfully:",
+                res.data.submissionOutput
+            );
+
             setSubmissionOutput(res.data.submissionOutput ?? null);
-        }
-        catch (error) {
+            setCurrentTab("submissions");
+
+        } catch (error) {
             if (axios.isAxiosError(error) && error.response) {
-                toast.error(error.response.data.message || "Please check your code and try again. You can also ask the ANUX assistant for help.");
-                console.log("Code submission error: ", error.response.data.message || "Please check your code and try again. You can also ask the ANUX assistant for help.");
-            }
-            else {
+                const message =
+                    error.response.data.message ||
+                    "Please check your code and try again. You can also ask the ANUX assistant for help.";
+
+                toast.error(message);
+                console.error("Code submission error:", message);
+            } else {
                 toast.error("Error while submitting the code");
-                console.log("Error while submitting the code ", error);
+                console.error("Submission error:", error);
             }
-        }
-        finally {
+        } finally {
             setIsSubmitLoading(false);
         }
     };
+
+    // Prevent hydration mismatch
     if (!mounted) {
         return null;
     }
-    return (_jsxs("div", { className: "w-full h-[calc(100vh-3rem)] px-3 py-2", children: [_jsx("div", { className: "w-full flex justify-center items-center absolute top-1.5 left-0", children: _jsxs("div", { className: "flex gap-1", children: [_jsx(Button, { onClick: handleCodeRun, disabled: (session?.user ? false : true) || isCodeRunning, variant: "secondary", className: 'cursor-pointer relative z-40', children: isCodeRunning ? _jsx(Loader2, { className: 'resize-custom w-5 animate-spin' }) : _jsx(Play, {}) }), _jsx(Button, { disabled: session?.user ? false : true, onClick: handleCodeSubmission, variant: "secondary", className: 'w-30 cursor-pointer relative z-40 text-base flex items-center gap-2 font-semibold', children: isSubmitLoading ? _jsxs(_Fragment, { children: [_jsx(Loader2, { className: 'resize-custom w-5 animate-spin' }), "Running"] }) : _jsxs(_Fragment, { children: [_jsx(CloudUpload, { className: 'resize-custom w-5' }), " Submit"] }) }), _jsx(Button, { onClick: () => setCurrentTab("chatBot"), disabled: session?.user ? false : true, variant: "secondary", className: 'cursor-pointer relative z-40', children: _jsx(Sparkles, {}) })] }) }), _jsxs(ResizablePanelGroup, { direction: "horizontal", className: "w-full gap-1", children: [_jsxs(ResizablePanel, { defaultSize: 50, minSize: 31, className: 'rounded-md bg-[var(--sidebar-accent)] border', children: [_jsx(ProblemPageNavigation, { currentTab: currentTab, setCurrentTab: setCurrentTab }), _jsxs(ScrollArea, { className: 'relative w-full h-[calc(100vh-3.5rem-3rem)]', children: [!problemInfo && _jsxs("div", { style: { background: "var(--card)" }, className: 'absolute left-0 top-0 w-full h-full z-[90] p-4', children: [_jsx(Skeleton, { className: "h-8 w-36 rounded-md" }), _jsx(Skeleton, { className: "h-8 w-[18rem] rounded-md mt-10" }), _jsx(Skeleton, { className: "h-48 w-full rounded-md mt-4" }), _jsx(Skeleton, { className: "h-52 w-full rounded-md mt-4" })] }), (problemInfo && currentTab === "description") && _jsx(ProblemPageDescription, { problemInfo: problemInfo, session: session }), (problemInfo && currentTab === "solutions") && _jsx(ProblemPageSoluction, { problemId: problemId?.toString() || "" }), (problemInfo && currentTab === "submissions") && _jsx(ProblemPageSubmission, { theme: theme, problemInfo: problemInfo, setCurrentTab: setCurrentTab, setSubmissionOutput: setSubmissionOutput }), (problemInfo && currentTab === "testResult") && _jsx(ProblemPageTestResult, { codeOutput: codeOutput, isCodeRunning: isCodeRunning, theme: theme, problemInfo: problemInfo, session: session, submissionOutput: submissionOutput, setSubmissionOutput: setSubmissionOutput }), (problemInfo && currentTab === "chatBot") && _jsx(ProblemPageAiTab, { sourceCode: sourceCode, theme: theme }), _jsx(ProblemSideFooter, {})] })] }), _jsx(ResizableHandle, {}), _jsx(ResizablePanel, { defaultSize: 50, minSize: 30, className: 'rounded-md', children: _jsx(ProblemPageCodeEditor, { theme: theme, selectedLanguage: selectedLanguage, setSelectedLanguage: setSelectedLanguage, setSelectedLanguageCode: setSelectedLanguageCode, sourceCode: sourceCode, setSourceCode: setSourceCode }) })] })] }));
+
+    return (
+        <div className="w-full h-[calc(100vh-3rem)] px-3 py-2">
+
+            {/* Top Action Buttons */}
+            <div className="w-full flex justify-center items-center absolute top-1.5 left-0 z-40 pointer-events-none">
+                <div className="flex gap-1 pointer-events-auto">
+
+                    {/* Run */}
+                    <Button
+                        onClick={handleCodeRun}
+                        disabled={!session?.user || isCodeRunning || !problemInfo}
+                        variant="secondary"
+                        className="cursor-pointer relative z-40"
+                        title="Run Code"
+                    >
+                        {isCodeRunning ? (
+                            <Loader2 className="w-5 animate-spin" />
+                        ) : (
+                            <Play />
+                        )}
+                    </Button>
+
+                    {/* Submit */}
+                    <Button
+                        disabled={
+                            !session?.user ||
+                            isSubmitLoading ||
+                            !problemInfo
+                        }
+                        onClick={handleCodeSubmission}
+                        variant="secondary"
+                        className="w-30 cursor-pointer relative z-40 text-base flex items-center gap-2 font-semibold"
+                    >
+                        {isSubmitLoading ? (
+                            <>
+                                <Loader2 className="w-5 animate-spin" />
+                                Running
+                            </>
+                        ) : (
+                            <>
+                                <CloudUpload className="w-5" />
+                                Submit
+                            </>
+                        )}
+                    </Button>
+
+                    {/* AI Assistant */}
+                    <Button
+                        onClick={() => setCurrentTab("chatBot")}
+                        disabled={!session?.user}
+                        variant="secondary"
+                        className="cursor-pointer relative z-40"
+                        title="Ask ANUX AI"
+                    >
+                        <Sparkles />
+                    </Button>
+
+                </div>
+            </div>
+
+            {/* Main Resizable Layout */}
+            <ResizablePanelGroup
+                direction="horizontal"
+                className="w-full h-full gap-1"
+            >
+
+                {/* Left Panel */}
+                <ResizablePanel
+                    defaultSize={50}
+                    minSize={31}
+                    className="rounded-md bg-[var(--sidebar-accent)] border"
+                >
+                    <ProblemPageNavigation
+                        currentTab={currentTab}
+                        setCurrentTab={setCurrentTab}
+                    />
+
+                    <ScrollArea className="relative w-full h-[calc(100vh-3.5rem-3rem)]">
+
+                        {/* Loading Skeleton */}
+                        {!problemInfo && (
+                            <div
+                                style={{ background: "var(--card)" }}
+                                className="absolute left-0 top-0 w-full h-full z-[90] p-4"
+                            >
+                                <Skeleton className="h-8 w-36 rounded-md" />
+                                <Skeleton className="h-8 w-[18rem] rounded-md mt-10" />
+                                <Skeleton className="h-48 w-full rounded-md mt-4" />
+                                <Skeleton className="h-52 w-full rounded-md mt-4" />
+                            </div>
+                        )}
+
+                        {/* Problem Description */}
+                        {problemInfo && currentTab === "description" && (
+                            <ProblemPageDescription
+                                problemInfo={problemInfo}
+                                session={session}
+                            />
+                        )}
+
+                        {/* Solutions */}
+                        {problemInfo && currentTab === "solutions" && (
+                            <ProblemPageSoluction
+                                problemId={problemId?.toString() || ""}
+                            />
+                        )}
+
+                        {/* Submissions */}
+                        {problemInfo && currentTab === "submissions" && (
+                            <ProblemPageSubmission
+                                theme={theme}
+                                problemInfo={problemInfo}
+                                setCurrentTab={setCurrentTab}
+                                setSubmissionOutput={setSubmissionOutput}
+                            />
+                        )}
+
+                        {/* Test Results */}
+                        {problemInfo && currentTab === "testResult" && (
+                            <ProblemPageTestResult
+                                codeOutput={codeOutput}
+                                isCodeRunning={isCodeRunning}
+                                theme={theme}
+                                problemInfo={problemInfo}
+                                session={session}
+                                submissionOutput={submissionOutput}
+                                setSubmissionOutput={setSubmissionOutput}
+                            />
+                        )}
+
+                        {/* AI Assistant */}
+                        {problemInfo && currentTab === "chatBot" && (
+                            <ProblemPageAiTab
+                                sourceCode={sourceCode}
+                                theme={theme}
+                            />
+                        )}
+
+                        <ProblemSideFooter />
+
+                    </ScrollArea>
+                </ResizablePanel>
+
+                <ResizableHandle />
+
+                {/* Right Panel - Code Editor */}
+                <ResizablePanel
+                    defaultSize={50}
+                    minSize={30}
+                    className="rounded-md"
+                >
+                    <ProblemPageCodeEditor
+                        theme={theme}
+                        selectedLanguage={selectedLanguage}
+                        setSelectedLanguage={setSelectedLanguage}
+                        setSelectedLanguageCode={setSelectedLanguageCode}
+                        sourceCode={sourceCode}
+                        setSourceCode={setSourceCode}
+                        problemInfo={problemInfo}
+                    />
+                </ResizablePanel>
+
+            </ResizablePanelGroup>
+        </div>
+    );
 }

@@ -60,5 +60,8 @@
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.1"
     }
+  },
+  "prisma": {
+    "seed": "node prisma/seed.cjs"
   }
 }
