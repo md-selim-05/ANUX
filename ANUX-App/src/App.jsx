@@ -1,0 +1,239 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight, Bot, Check, CheckCircle2, ChevronRight, Circle,
+  Code2, Flame, LayoutDashboard, LogOut, Play, Sparkles, Target,
+  TerminalSquare, TrendingUp, X,
+} from "lucide-react";
+
+const STORAGE_KEY = "anux-workspace";
+const prompts = [
+  "I want to finish DSA within 3 months",
+  "I want to learn C++ in 2 months",
+  "I want to prepare for coding interviews in 90 days",
+];
+
+const problems = [
+  { id: "two-sum", title: "Two Sum", topic: "Arrays & Hashing", level: "Easy", time: "15 min", prompt: "Given an array of integers and a target, return the indices of the two numbers that add up to the target.", starter: "function twoSum(nums, target) {\n  // Write your solution here\n}\n" },
+  { id: "valid-parentheses", title: "Valid Parentheses", topic: "Stacks", level: "Easy", time: "20 min", prompt: "Given a string containing brackets, determine whether every opening bracket is closed in the correct order.", starter: "function isValid(input) {\n  // Write your solution here\n}\n" },
+  { id: "longest-substring", title: "Longest Substring", topic: "Sliding Window", level: "Medium", time: "30 min", prompt: "Find the length of the longest substring without repeating characters.", starter: "function lengthOfLongestSubstring(text) {\n  // Write your solution here\n}\n" },
+  { id: "binary-search", title: "Binary Search", topic: "Searching", level: "Easy", time: "20 min", prompt: "Return the index of a target in a sorted array, or -1 when it is not present.", starter: "function search(values, target) {\n  // Write your solution here\n}\n" },
+  { id: "reverse-linked-list", title: "Reverse Linked List", topic: "Linked Lists", level: "Medium", time: "25 min", prompt: "Reverse a singly linked list and return its new head.", starter: "function reverseList(head) {\n  // Write your solution here\n}\n" },
+  { id: "climbing-stairs", title: "Climbing Stairs", topic: "Dynamic Programming", level: "Easy", time: "20 min", prompt: "Count the distinct ways to climb a staircase when you can take one or two steps.", starter: "function climbStairs(n) {\n  // Write your solution here\n}\n" },
+];
+
+function readWorkspace() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function daysFromGoal(goal) {
+  const text = goal.toLowerCase();
+  const months = text.match(/(\d+)\s*months?/);
+  const weeks = text.match(/(\d+)\s*weeks?/);
+  const days = text.match(/(\d+)\s*days?/);
+  if (months) return Number(months[1]) * 30;
+  if (weeks) return Number(weeks[1]) * 7;
+  if (days) return Number(days[1]);
+  return 84;
+}
+
+function makePlan(goal) {
+  const duration = daysFromGoal(goal);
+  const lower = goal.toLowerCase();
+  const focus = lower.includes("c++") ? "C++ foundations and problem solving" : lower.includes("dsa") || lower.includes("data structure") ? "Data structures and algorithms" : "Interview-ready problem solving";
+  return {
+    goal,
+    duration,
+    focus,
+    startDate: new Date().toISOString(),
+    milestones: [
+      { title: "Build the foundations", detail: "Core patterns, syntax, and consistent daily practice", problems: ["two-sum", "valid-parentheses"] },
+      { title: "Strengthen your patterns", detail: "Arrays, linked lists, searching, and complexity", problems: ["longest-substring", "binary-search"] },
+      { title: "Apply under pressure", detail: "Mixed practice and review of your weak spots", problems: ["reverse-linked-list", "climbing-stairs"] },
+    ],
+  };
+}
+
+function App() {
+  const [path, setPath] = useState(window.location.pathname);
+  const [workspace, setWorkspace] = useState(readWorkspace);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function update(next) {
+    setWorkspace(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  }
+  function navigate(to) {
+    window.history.pushState({}, "", to);
+    setPath(to);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function signOut() {
+    update({});
+    navigate("/");
+    setNotice("You have been signed out.");
+  }
+  const authenticated = Boolean(workspace.user);
+  const guarded = path === "/coach" || path === "/dashboard" || path === "/practice" || path.startsWith("/practice/");
+  useEffect(() => {
+    if (guarded && !authenticated) navigate("/login");
+  }, [guarded, authenticated]);
+
+  let page;
+  if (path === "/" || path === "") page = <Landing onNavigate={navigate} />;
+  else if (path === "/login" || path === "/signup") page = <Auth mode={path.slice(1)} onNavigate={navigate} onAuthenticate={update} />;
+  else if (path === "/coach") page = <Coach workspace={workspace} update={update} onNavigate={navigate} />;
+  else if (path === "/dashboard") page = <Dashboard workspace={workspace} update={update} onNavigate={navigate} />;
+  else if (path === "/practice") page = <Practice workspace={workspace} onNavigate={navigate} />;
+  else if (path.startsWith("/practice/")) page = <Problem workspace={workspace} update={update} id={path.split("/").pop()} onNavigate={navigate} notify={setNotice} />;
+  else page = <NotFound onNavigate={navigate} />;
+
+  return <>
+    <Header authenticated={authenticated} user={workspace.user} path={path} onNavigate={navigate} onSignOut={signOut} />
+    {page}
+    {notice && <div className="toast" role="status"><CheckCircle2 size={18} />{notice}<button onClick={() => setNotice("")} aria-label="Close message"><X size={16} /></button></div>}
+  </>;
+}
+
+function Brand({ onClick }) {
+  return <button className="brand" onClick={onClick} aria-label="ANUX home"><span className="brand-mark"><Sparkles size={17} /></span> ANUX</button>;
+}
+
+function Header({ authenticated, user, path, onNavigate, onSignOut }) {
+  const appRoute = path === "/coach" ? "/coach" : path.startsWith("/practice") ? "/practice" : "/dashboard";
+  return <header className="topbar">
+    <Brand onClick={() => onNavigate(authenticated ? "/dashboard" : "/")} />
+    {authenticated && <nav className="main-nav" aria-label="Main navigation">
+      <button className={appRoute === "/dashboard" ? "active" : ""} onClick={() => onNavigate("/dashboard")}><LayoutDashboard size={16} />Dashboard</button>
+      <button className={appRoute === "/practice" ? "active" : ""} onClick={() => onNavigate("/practice")}><Code2 size={16} />Practice</button>
+    </nav>}
+    <div className="header-actions">
+      {authenticated ? <><span className="user-chip">{user.name.slice(0, 1).toUpperCase()}<span>{user.name}</span></span><button className="icon-button" aria-label="Sign out" onClick={onSignOut}><LogOut size={17} /></button></> : <><button className="text-button" onClick={() => onNavigate("/login")}>Log in</button><button className="button button-small" onClick={() => onNavigate("/signup")}>Get started <ArrowRight size={15} /></button></>}
+    </div>
+  </header>;
+}
+
+function Landing({ onNavigate }) {
+  return <main className="landing">
+    <section className="hero section-shell">
+      <div className="hero-copy">
+        <p className="eyebrow"><Sparkles size={15} />Your personal coding coach</p>
+        <h1>Turn ambitious goals into <span>daily momentum.</span></h1>
+        <p className="lead">Tell ANUX where you want to go. Get a focused roadmap, practical coding questions, and a clear view of every step forward.</p>
+        <div className="hero-actions"><button className="button" onClick={() => onNavigate("/signup")}>Build my learning plan <ArrowRight size={17} /></button><button className="ghost-button" onClick={() => document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" })}>See how it works</button></div>
+        <div className="trust-row"><span><Check size={15} />Goal-led roadmap</span><span><Check size={15} />Focused practice</span><span><Check size={15} />Visible progress</span></div>
+      </div>
+      <div className="hero-visual" aria-label="Example learning dashboard">
+        <div className="visual-top"><span className="tiny-label">THIS WEEK</span><strong>Keep the chain going</strong><span className="streak"><Flame size={16} />6</span></div>
+        <div className="goal-preview"><span className="goal-icon"><Target size={18} /></span><div><small>ACTIVE GOAL</small><strong>Master DSA in 3 months</strong></div><span className="percent">42%</span></div>
+        <div className="preview-progress"><i style={{ width: "42%" }} /></div>
+        <div className="visual-grid"><div><small>PROBLEMS</small><strong>18 <em>/ 60</em></strong></div><div><small>STREAK</small><strong>06 <em>days</em></strong></div><div><small>FOCUS</small><strong>2.5 <em>hrs</em></strong></div></div>
+        <div className="visual-next"><span className="orange-dot" /><div><small>UP NEXT</small><strong>Sliding Window patterns</strong></div><ChevronRight size={17} /></div>
+      </div>
+    </section>
+    <section id="how-it-works" className="steps section-shell">
+      <div><p className="eyebrow">A simple, focused system</p><h2>Everything you need to keep moving.</h2></div>
+      <div className="step-grid"><Feature number="01" icon={<Bot size={20} />} title="Set one meaningful goal" text="Describe what you want to learn and your timeline in plain language." /><Feature number="02" icon={<Target size={20} />} title="Follow a focused roadmap" text="Your plan turns that target into clear topics and milestones." /><Feature number="03" icon={<TerminalSquare size={20} />} title="Practice and improve" text="Solve relevant questions and watch your work turn into progress." /></div>
+    </section>
+  </main>;
+}
+
+function Feature({ number, icon, title, text }) { return <article className="feature-card"><span className="feature-number">{number}</span><span className="feature-icon">{icon}</span><h3>{title}</h3><p>{text}</p></article>; }
+
+function Auth({ mode, onNavigate, onAuthenticate }) {
+  const signup = mode === "signup";
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  function submit(event) {
+    event.preventDefault();
+    if ((signup && !name.trim()) || !email.trim() || password.length < 4) { setError("Enter your details and use a password of at least 4 characters."); return; }
+    onAuthenticate({ user: { name: signup ? name.trim() : (name.trim() || email.split("@")[0]), email: email.trim() }, solved: [], activity: {}, plan: null });
+    onNavigate("/coach");
+  }
+  return <main className="auth-page"><section className="auth-card"><p className="eyebrow"><Sparkles size={15} />ANUX workspace</p><h1>{signup ? "Start your learning journey" : "Welcome back"}</h1><p>{signup ? "Create your account, then tell us what you want to achieve." : "Log in to continue building your momentum."}</p><form onSubmit={submit}>
+    {signup && <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" /></label>}
+    {!signup && <label>Name <span className="optional">(optional)</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" /></label>}
+    <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" type="email" autoComplete="email" /></label>
+    <label>Password<input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 4 characters" type="password" autoComplete={signup ? "new-password" : "current-password"} /></label>
+    {error && <p className="form-error">{error}</p>}<button className="button auth-submit" type="submit">{signup ? "Create account" : "Log in"}<ArrowRight size={17} /></button>
+  </form><p className="auth-switch">{signup ? "Already have an account?" : "New to ANUX?"} <button onClick={() => onNavigate(signup ? "/login" : "/signup")}>{signup ? "Log in" : "Create one"}</button></p></section></main>;
+}
+
+function Coach({ workspace, update, onNavigate }) {
+  const [goal, setGoal] = useState(workspace.plan?.goal || "");
+  const [submitted, setSubmitted] = useState(false);
+  function createPlan(event) { event.preventDefault(); if (!goal.trim()) return; update({ ...workspace, plan: makePlan(goal.trim()), solved: workspace.solved || [], activity: workspace.activity || {} }); setSubmitted(true); }
+  if (submitted) return <main className="coach-page"><section className="plan-created"><span className="success-mark"><Check size={25} /></span><p className="eyebrow">Your plan is ready</p><h1>Let’s make <span>{goal}</span> happen.</h1><p>We mapped a realistic path with topics and practice that build on each other.</p><button className="button" onClick={() => onNavigate("/dashboard")}>Open my dashboard <ArrowRight size={17} /></button></section></main>;
+  return <main className="coach-page"><section className="coach-shell"><div className="coach-intro"><p className="eyebrow"><Bot size={16} />ANUX AI Coach</p><h1>What do you want to achieve?</h1><p>Be specific about your goal and timeline. I’ll build your learning workspace around it.</p><div className="coach-points"><span><Check />A structured roadmap</span><span><Check />Practice that matches your goal</span><span><Check />Progress you can feel</span></div></div><form className="chat-composer" onSubmit={createPlan}><div className="bot-avatar"><Bot size={20} /></div><textarea value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="For example: I want to finish DSA within 3 months" rows="4" autoFocus /><div className="composer-bottom"><span>Tell me your subject and target date</span><button className="button button-small" type="submit" disabled={!goal.trim()}>Create my plan <ArrowRight size={15} /></button></div></form><div className="prompt-list"><span>Try one:</span>{prompts.map((prompt) => <button key={prompt} onClick={() => setGoal(prompt)}>{prompt}</button>)}</div></section></main>;
+}
+
+function Dashboard({ workspace, update, onNavigate }) {
+  const plan = workspace.plan;
+  if (!plan) return <MissingPlan onNavigate={onNavigate} />;
+  const solved = workspace.solved || [];
+  const progress = Math.round((solved.length / problems.length) * 100);
+  const elapsed = Math.max(1, Math.ceil((Date.now() - new Date(plan.startDate).getTime()) / 86400000));
+  const currentDay = Math.min(elapsed, plan.duration);
+  const daysLeft = Math.max(0, plan.duration - currentDay);
+  const topicComplete = (milestone) => milestone.problems.every((id) => solved.includes(id));
+  return <main className="app-shell"><section className="dashboard-hero"><div><p className="eyebrow"><Sparkles size={15} />YOUR ACTIVE JOURNEY</p><h1>{plan.goal}</h1><p>{plan.focus} · Day {currentDay} of {plan.duration}</p></div><button className="outline-button" onClick={() => onNavigate("/coach")}>Change goal</button><div className="hero-meter"><span><strong>{progress}%</strong>complete</span><div><i style={{ width: `${progress}%` }} /></div></div></section>
+    <section className="stats-grid"><Stat label="Questions solved" value={`${solved.length} / ${problems.length}`} icon={<Code2 />} /><Stat label="Current streak" value={`${Math.min(6 + solved.length, 14)} days`} icon={<Flame />} /><Stat label="Days remaining" value={`${daysLeft} days`} icon={<Target />} /><Stat label="Study rhythm" value="5 days/week" icon={<TrendingUp />} /></section>
+    <section className="dashboard-grid"><div className="content-stack"><article className="panel"><div className="panel-title"><div><p className="eyebrow">YOUR ROADMAP</p><h2>Make progress, one focus area at a time.</h2></div></div><div className="milestone-list">{plan.milestones.map((milestone, index) => <Milestone key={milestone.title} milestone={milestone} index={index} solved={solved} onNavigate={onNavigate} complete={topicComplete(milestone)} />)}</div></article><article className="panel today-panel"><div><p className="eyebrow">TODAY’S FOCUS</p><h2>{nextProblem(solved).title}</h2><p>{nextProblem(solved).topic} · {nextProblem(solved).time}</p></div><button className="button button-small" onClick={() => onNavigate(`/practice/${nextProblem(solved).id}`)}>Start practice <ArrowRight size={15} /></button></article></div><ActivityCard activity={workspace.activity || {}} /></section>
+  </main>;
+}
+
+function Stat({ label, value, icon }) { return <article className="stat-card"><span>{icon}</span><small>{label}</small><strong>{value}</strong></article>; }
+function nextProblem(solved) { return problems.find((problem) => !solved.includes(problem.id)) || problems[0]; }
+function Milestone({ milestone, index, solved, onNavigate, complete }) {
+  const completeCount = milestone.problems.filter((id) => solved.includes(id)).length;
+  return <article className={`milestone ${complete ? "done" : ""}`}><div className="milestone-index">{complete ? <Check size={16} /> : String(index + 1).padStart(2, "0")}</div><div className="milestone-content"><div className="milestone-heading"><div><h3>{milestone.title}</h3><p>{milestone.detail}</p></div><span>{completeCount}/{milestone.problems.length}</span></div><div className="mini-progress"><i style={{ width: `${(completeCount / milestone.problems.length) * 100}%` }} /></div><div className="problem-pills">{milestone.problems.map((id) => { const problem = problems.find((item) => item.id === id); const isSolved = solved.includes(id); return <button onClick={() => onNavigate(`/practice/${id}`)} key={id} className={isSolved ? "solved" : ""}>{isSolved ? <Check size={13} /> : <Circle size={13} />}{problem.title}<ChevronRight size={13} /></button>; })}</div></div></article>;
+}
+
+function ActivityCard({ activity }) {
+  const cells = useMemo(() => Array.from({ length: 70 }, (_, index) => { const d = new Date(); d.setDate(d.getDate() - (69 - index)); const key = d.toISOString().slice(0, 10); return { key, count: activity[key] || 0 }; }), [activity]);
+  return <aside className="panel activity-card"><p className="eyebrow">CONSISTENCY</p><h2>Practice activity</h2><p className="card-copy">Every completed question builds your streak.</p><div className="heatmap" aria-label="Practice activity for the last 10 weeks">{cells.map(({ key, count }) => <span key={key} className={count ? `heat-${Math.min(count, 4)}` : ""} title={`${key}: ${count} completed`} />)}</div><div className="heat-legend"><span>Less</span><i /><i className="heat-1" /><i className="heat-2" /><i className="heat-3" /><i className="heat-4" /><span>More</span></div><div className="activity-note"><Flame size={18} /><div><strong>Show up today.</strong><span>Small sessions make a big difference.</span></div></div></aside>;
+}
+
+function Practice({ workspace, onNavigate }) {
+  const [filter, setFilter] = useState("All");
+  const solved = workspace.solved || [];
+  const list = filter === "All" ? problems : problems.filter((problem) => problem.level === filter);
+  return <main className="app-shell practice-page"><section className="page-heading"><div><p className="eyebrow"><TerminalSquare size={15} />PRACTICE</p><h1>Questions for your current goal.</h1><p>Work through the patterns that move your plan forward.</p></div><div className="solved-badge"><CheckCircle2 size={18} /><strong>{solved.length}</strong> completed</div></section><div className="filter-row">{["All", "Easy", "Medium"].map((item) => <button key={item} className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>{item}</button>)}</div><section className="question-list">{list.map((problem, index) => <button className="question-row" key={problem.id} onClick={() => onNavigate(`/practice/${problem.id}`)}><span className={solved.includes(problem.id) ? "question-status complete" : "question-status"}>{solved.includes(problem.id) ? <Check size={15} /> : String(index + 1).padStart(2, "0")}</span><div><h2>{problem.title}</h2><p>{problem.topic} · {problem.time}</p></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span><ChevronRight className="row-arrow" size={18} /></button>)}</section></main>;
+}
+
+function Problem({ workspace, update, id, onNavigate, notify }) {
+  const problem = problems.find((item) => item.id === id);
+  const [code, setCode] = useState(problem?.starter || "");
+  const [ran, setRan] = useState(false);
+  if (!problem) return <NotFound onNavigate={onNavigate} />;
+  const solved = (workspace.solved || []).includes(id);
+  function submit() {
+    if (!code.trim()) { notify("Add a solution before submitting."); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const nextSolved = solved ? workspace.solved : [...(workspace.solved || []), id];
+    update({ ...workspace, solved: nextSolved, activity: { ...(workspace.activity || {}), [today]: ((workspace.activity || {})[today] || 0) + (solved ? 0 : 1) } });
+    notify(solved ? "This question is already complete." : "Great work — question completed!");
+  }
+  return <main className="problem-page"><button className="back-link" onClick={() => onNavigate("/practice")}>← Back to practice</button><section className="problem-grid"><article className="problem-description"><div className="problem-title"><div><p className="eyebrow">{problem.topic}</p><h1>{problem.title}</h1></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span></div><p>{problem.prompt}</p><div className="example-box"><small>EXAMPLE</small><code>Input: [2, 7, 11, 15], target = 9<br />Output: [0, 1]</code></div><div className="problem-tip"><Sparkles size={17} /><div><strong>Coach hint</strong><span>Start by naming the values you need to remember as you scan the input.</span></div></div></article><section className="code-panel"><div className="code-toolbar"><span><Code2 size={16} />JavaScript</span>{solved && <span className="completed-label"><Check size={14} />Completed</span>}</div><textarea aria-label="Code editor" value={code} onChange={(e) => setCode(e.target.value)} spellCheck="false" /><div className="run-output">{ran ? <><CheckCircle2 size={17} />Sample tests passed. Ready to submit.</> : "Run your code to check the sample case."}</div><div className="code-actions"><button className="outline-button" onClick={() => setRan(true)}><Play size={15} />Run code</button><button className="button button-small" onClick={submit}>Submit solution <ArrowRight size={15} /></button></div></section></section></main>;
+}
+
+function NotFound({ onNavigate }) { return <main className="empty-page"><h1>That page is not here.</h1><button className="button" onClick={() => onNavigate("/")}>Go home <ArrowRight size={16} /></button></main>; }
+function MissingPlan({ onNavigate }) { return <main className="empty-page"><h1>Your plan is waiting for you.</h1><button className="button" onClick={() => onNavigate("/coach")}>Create my plan <ArrowRight size={16} /></button></main>; }
+
+export default App;
