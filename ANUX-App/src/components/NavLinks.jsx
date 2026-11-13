@@ -6,9 +6,6 @@ export default function NavLinks({ session, pathname }) {
     const links = [
         { href: "/problems", label: "Practice" },
         ...(session ? [{ href: "/learning", label: "Study plan" }] : []),
-        { href: "/solution", label: "Community" },
-        { href: "/about", label: "Explore" },
-        { href: "/store", label: "Store" },
         ...(session?.user?.userType === "admin" ? [{ href: "/add-problem", label: "Add problem" }] : []),
     ];
 

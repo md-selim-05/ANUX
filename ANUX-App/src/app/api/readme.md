@@ -1,5 +1,5 @@
 # Overview
-ANUX is a learning and coding practice platform. It provides a personal AI-generated learning roadmap, coding challenges with a Monaco editor and remote code execution, progress tracking, and community solution posts.
+ANUX is a learning and coding practice platform. It provides a personal AI-generated learning roadmap, coding challenges with a Monaco editor and remote code execution, and progress tracking.
 
 # ER Diagram
 ![Erdiagram](https://github.com/user-attachments/assets/f4e9049a-5196-426e-b567-cd028314c9ff)

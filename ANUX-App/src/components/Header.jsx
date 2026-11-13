@@ -19,7 +19,7 @@ export default function Header() {
 
     useEffect(() => setMounted(true), []);
 
-    if (!mounted) return null;
+    if (!mounted || pathname === "/sign-in") return null;
 
     return (
         <header className="anux-header relative z-30 flex w-full items-center justify-between">

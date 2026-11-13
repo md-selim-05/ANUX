@@ -44,7 +44,6 @@ The application is a Next.js full-stack app: React pages and components render t
 - **Coding practice:** Browse challenges and edit code in Monaco.
 - **Remote code execution:** Run and submit C, C++, Java, JavaScript, and Python solutions through Judge0.
 - **Progress tracking:** Keep track of solved problems, submissions, and roadmap progress.
-- **Community solutions:** Write and browse explanations and code using a Markdown editor.
 - **Authentication and email verification:** Sign up and manage accounts with NextAuth credentials authentication and Resend email delivery.
 - **Optional AI code assistant:** Get code-related guidance using Gemini.
 
