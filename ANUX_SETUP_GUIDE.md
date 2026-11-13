@@ -1,6 +1,6 @@
 # ANUX setup guide
 
-ANUX is a client-side React application built with Vite. It needs only Node.js 22 or later.
+ANUX is a React/Vite application with a small Express authentication API. It needs Node.js 22 or later, PostgreSQL, and Resend credentials for the full signup flow.
 
 ## Development
 
@@ -11,6 +11,13 @@ npm run dev
 ```
 
 Vite prints the local address, normally `http://localhost:5173`.
+
+For verified signup, set `DATABASE_URL`, `AUTH_SECRET` (or `NEXTAUTH_SECRET`), `RESEND_API_KEY`, and `RESEND_FROM_EMAIL`, then run the built server:
+
+```bash
+npm run build
+npm start
+```
 
 ## Quality checks
 
@@ -32,4 +39,4 @@ Open `http://localhost:4173`.
 
 ## Data behavior
 
-The account name, learning goal, roadmap progress, activity heatmap, and completed practice questions are saved in the current browser's local storage. Clear browser site data to reset the local demo workspace.
+Passwords are hashed before storage. Email verification codes are hashed, expire after 10 minutes, and are delivered through Resend. Authenticated sessions use HttpOnly cookies. Each verified account has its own server-side learning plan, activity heatmap, and completed questions.
