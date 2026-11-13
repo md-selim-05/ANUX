@@ -7,6 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server.mjs",
+    "db:seed-demo": "node --env-file=.env.docker scripts/seed-demo-user.mjs",
+    "db:seed-demo:runtime": "node scripts/seed-demo-user.mjs",
     "lint": "eslint src server.mjs"
   },
   "dependencies": {

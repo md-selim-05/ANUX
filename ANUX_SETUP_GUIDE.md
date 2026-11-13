@@ -40,3 +40,13 @@ Open `http://localhost:4173`.
 ## Data behavior
 
 Passwords are hashed before storage. Email verification codes are hashed, expire after 10 minutes, and are delivered through Resend. Authenticated sessions use HttpOnly cookies. Each verified account has its own server-side learning plan, activity heatmap, and completed questions.
+
+## Demo account
+
+To create the verified demo account (`demo_user` / `demo@gmail.com` / `demopass`) from the Compose application container, run:
+
+```bash
+docker compose exec app npm run db:seed-demo:runtime
+```
+
+For a Render Shell, run the same `npm run db:seed-demo:runtime` command. The operation is idempotent: it updates the existing demo account rather than adding duplicates.
