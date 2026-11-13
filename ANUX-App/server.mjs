@@ -92,6 +92,22 @@ async function initDatabase() {
   `);
 }
 
+async function seedDemoUserWhenEnabled() {
+  if (process.env.SEED_DEMO_USER !== "true") return;
+  const passwordHash = await bcrypt.hash("demopass", 12);
+  await pool.query(
+    `INSERT INTO anux_users (id, name, email, password_hash, verified_at)
+     VALUES ($1, $2, $3, $4, NOW())
+     ON CONFLICT (email) DO UPDATE
+       SET name = EXCLUDED.name,
+           password_hash = EXCLUDED.password_hash,
+           verified_at = NOW(),
+           updated_at = NOW()`,
+    [crypto.randomUUID(), "demo_user", "demo@gmail.com", passwordHash],
+  );
+  console.log("Verified demo user is ready.");
+}
+
 async function sendVerificationEmail(email, code) {
   const from = process.env.RESEND_FROM_EMAIL;
   if (!from) throw new Error("RESEND_FROM_EMAIL is not configured.");
@@ -259,6 +275,7 @@ app.get("/practice/*splat", currentUser, (_req, res) => res.sendFile(path.join(_
 app.get("/{*splat}", (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
 
 initDatabase()
+  .then(seedDemoUserWhenEnabled)
   .then(() => app.listen(port, "0.0.0.0", () => console.log(`ANUX server listening on ${port}`)))
   .catch((error) => {
     console.error("Database initialization failed", error);
