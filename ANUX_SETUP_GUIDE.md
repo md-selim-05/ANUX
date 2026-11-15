@@ -50,3 +50,7 @@ docker compose exec app npm run db:seed-demo:runtime
 ```
 
 For a Render Shell, run the same `npm run db:seed-demo:runtime` command. The operation is idempotent: it updates the existing demo account rather than adding duplicates.
+
+### Seeding through a Render deploy
+
+If a Render Shell is unavailable, add `SEED_DEMO_USER=true` to the service environment variables and deploy. The server creates or updates the verified demo user during startup. Once the deployment log says `Verified demo user is ready.`, remove the flag and redeploy so the seed does not run on later restarts.
