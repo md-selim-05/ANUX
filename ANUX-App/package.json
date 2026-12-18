@@ -12,6 +12,8 @@
     "lint": "eslint src server.mjs"
   },
   "dependencies": {
+    "@neon/config": "^1.17.0",
+    "@neon/env": "^2.1.28",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
