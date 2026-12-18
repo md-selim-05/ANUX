@@ -7,18 +7,48 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import pg from "pg";
 import { Resend } from "resend";
+import { evaluateSubmission } from "./judge.mjs";
 
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
+const isVercel = process.env.VERCEL === "1" || Boolean(process.env.VERCEL);
 const port = Number(process.env.PORT || 4173);
-const databaseUrl = process.env.DATABASE_URL;
-const authSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const pool = databaseUrl ? new Pool({
+
+function cleanEnv(value) {
+  const trimmed = String(value || "").trim();
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+const databaseUrl = cleanEnv(process.env.DATABASE_URL);
+const authSecret = cleanEnv(process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET);
+const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+const resendFromEmail = cleanEnv(process.env.RESEND_FROM_EMAIL);
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
+
+let databaseHost = null;
+let databaseSslDisabled = false;
+let databaseUrlValid = true;
+if (databaseUrl) {
+  try {
+    const parsedDbUrl = new URL(databaseUrl);
+    databaseHost = parsedDbUrl.hostname;
+    databaseSslDisabled = parsedDbUrl.searchParams.get("sslmode") === "disable";
+  } catch {
+    databaseUrlValid = false;
+    console.error("DATABASE_URL is not a valid URL.");
+  }
+}
+
+const usesLocalDatabase = ["localhost", "127.0.0.1", "::1", "postgres"].includes(databaseHost);
+const pool = databaseUrl && databaseUrlValid ? new Pool({
   connectionString: databaseUrl,
-  ssl: databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1") ? false : { rejectUnauthorized: false },
+  max: isVercel ? 3 : 10,
+  ssl: usesLocalDatabase || databaseSslDisabled ? false : { rejectUnauthorized: false },
 }) : null;
 
 app.disable("x-powered-by");
@@ -26,9 +56,32 @@ app.set("trust proxy", 1);
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-function missingConfiguration(res) {
-  if (!pool || !authSecret || !resend) {
-    res.status(503).json({ message: "Authentication is not configured. Set DATABASE_URL, AUTH_SECRET, RESEND_API_KEY, and RESEND_FROM_EMAIL on Render." });
+function isSecureRequest(req) {
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  return req.secure || forwardedProto === "https" || isVercel;
+}
+
+function missingAuthConfiguration(res) {
+  const missing = [];
+  if (!pool) missing.push("DATABASE_URL");
+  if (!authSecret) missing.push("AUTH_SECRET (or NEXTAUTH_SECRET)");
+  if (missing.length) {
+    res.status(503).json({
+      message: `Authentication is not configured. Missing: ${missing.join(", ")}.`,
+    });
+    return true;
+  }
+  return false;
+}
+
+function missingEmailConfiguration(res) {
+  const missing = [];
+  if (!resend) missing.push("RESEND_API_KEY");
+  if (!resendFromEmail) missing.push("RESEND_FROM_EMAIL");
+  if (missing.length) {
+    res.status(503).json({
+      message: `Email verification is not configured. Missing: ${missing.join(", ")}.`,
+    });
     return true;
   }
   return false;
@@ -53,13 +106,19 @@ function sessionFor(user) {
   return jwt.sign({ sub: user.id, email: user.email }, authSecret, { expiresIn: "7d", issuer: "anux" });
 }
 
-function setSession(res, user) {
-  res.cookie("anux_session", sessionFor(user), {
+function cookieOptions(req) {
+  return {
     httpOnly: true,
-    secure: isProduction,
+    secure: isSecureRequest(req),
     sameSite: "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
     path: "/",
+  };
+}
+
+function setSession(req, res, user) {
+  res.cookie("anux_session", sessionFor(user), {
+    ...cookieOptions(req),
+    maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
 
@@ -93,7 +152,7 @@ async function initDatabase() {
 }
 
 async function seedDemoUserWhenEnabled() {
-  if (process.env.SEED_DEMO_USER !== "true") return;
+  if (!pool || process.env.SEED_DEMO_USER !== "true") return;
   const passwordHash = await bcrypt.hash("demopass", 12);
   await pool.query(
     `INSERT INTO anux_users (id, name, email, password_hash, verified_at)
@@ -108,16 +167,33 @@ async function seedDemoUserWhenEnabled() {
   console.log("Verified demo user is ready.");
 }
 
+let initPromise = null;
+export function ensureInitialized() {
+  if (!pool) return Promise.resolve();
+  if (!initPromise) {
+    initPromise = initDatabase()
+      .then(seedDemoUserWhenEnabled)
+      .catch((error) => {
+        initPromise = null;
+        throw error;
+      });
+  }
+  return initPromise;
+}
+
 async function sendVerificationEmail(email, code) {
-  const from = process.env.RESEND_FROM_EMAIL;
-  if (!from) throw new Error("RESEND_FROM_EMAIL is not configured.");
+  if (!resend || !resendFromEmail) throw new Error("Email verification is not configured.");
   const { error } = await resend.emails.send({
-    from,
+    from: resendFromEmail,
     to: [email],
     subject: "Your ANUX verification code",
     html: `<div style="font-family:Arial,sans-serif;color:#1a1612"><h2>Verify your ANUX account</h2><p>Use this code to finish creating your account:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px">${code}</p><p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p></div>`,
   });
-  if (error) throw new Error(error.message || "Resend could not deliver the verification email.");
+  if (error) {
+    const emailError = new Error(error.message || "Resend could not deliver the verification email.");
+    emailError.isEmailDeliveryError = true;
+    throw emailError;
+  }
 }
 
 async function issueCode(email) {
@@ -140,28 +216,55 @@ function workspaceFromRow(row) {
   };
 }
 
-async function currentUser(req, res, next) {
-  if (!authSecret || !pool) return res.status(503).json({ message: "Authentication is not configured." });
-  try {
-    const token = req.cookies.anux_session;
-    if (!token) return res.status(401).json({ message: "Please log in to continue." });
-    const payload = jwt.verify(token, authSecret, { issuer: "anux" });
-    const { rows } = await pool.query(
-      "SELECT id, name, email, verified_at, learning_plan, solved, activity FROM anux_users WHERE id = $1",
-      [payload.sub],
-    );
-    const user = rows[0];
-    if (!user || !user.verified_at) return res.status(401).json({ message: "Please log in to continue." });
-    req.user = user;
-    next();
-  } catch {
-    res.clearCookie("anux_session", { path: "/" });
-    return res.status(401).json({ message: "Your session has expired. Please log in again." });
+function rejectUnauthenticated(req, res, status, message, redirectToLogin) {
+  if (redirectToLogin && req.accepts("html") && !req.path.startsWith("/api/")) {
+    return res.redirect("/login");
   }
+  return res.status(status).json({ message });
 }
 
+function authMiddleware(redirectToLogin = false) {
+  return async (req, res, next) => {
+    if (!authSecret || !pool) {
+      return missingAuthConfiguration(res);
+    }
+    try {
+      const token = req.cookies.anux_session;
+      if (!token) return rejectUnauthenticated(req, res, 401, "Please log in to continue.", redirectToLogin);
+      const payload = jwt.verify(token, authSecret, { issuer: "anux" });
+      const { rows } = await pool.query(
+        "SELECT id, name, email, verified_at, learning_plan, solved, activity FROM anux_users WHERE id = $1",
+        [payload.sub],
+      );
+      const user = rows[0];
+      if (!user || !user.verified_at) {
+        return rejectUnauthenticated(req, res, 401, "Please log in to continue.", redirectToLogin);
+      }
+      req.user = user;
+      return next();
+    } catch {
+      res.clearCookie("anux_session", cookieOptions(req));
+      return rejectUnauthenticated(req, res, 401, "Your session has expired. Please log in again.", redirectToLogin);
+    }
+  };
+}
+
+const currentUser = authMiddleware(false);
+const requirePageUser = authMiddleware(true);
+
+app.use("/api", async (req, res, next) => {
+  if (req.path === "/health") return next();
+  try {
+    await ensureInitialized();
+    return next();
+  } catch (error) {
+    console.error("Database initialization failed", error);
+    return res.status(503).json({ message: "Database connection failed. Please check DATABASE_URL and try again." });
+  }
+});
+
 app.post("/api/auth/signup", async (req, res) => {
-  if (missingConfiguration(res)) return;
+  if (missingAuthConfiguration(res) || missingEmailConfiguration(res)) return;
   const error = validateUser(req.body);
   if (error) return res.status(400).json({ message: error });
   const name = req.body.name.trim();
@@ -179,12 +282,15 @@ app.post("/api/auth/signup", async (req, res) => {
     return res.status(201).json({ message: "Verification code sent.", email });
   } catch (issue) {
     console.error("Signup failed", issue);
+    if (issue?.isEmailDeliveryError) {
+      return res.status(502).json({ message: `Could not send verification email: ${issue.message}` });
+    }
     return res.status(500).json({ message: "We could not create your account. Please try again." });
   }
 });
 
 app.post("/api/auth/resend-verification", async (req, res) => {
-  if (missingConfiguration(res)) return;
+  if (missingAuthConfiguration(res) || missingEmailConfiguration(res)) return;
   const email = cleanEmail(req.body.email);
   if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ message: "Enter a valid email address." });
   try {
@@ -194,14 +300,18 @@ app.post("/api/auth/resend-verification", async (req, res) => {
     return res.json({ message: "A new verification code was sent." });
   } catch (issue) {
     console.error("Resend verification failed", issue);
+    if (issue?.isEmailDeliveryError) {
+      return res.status(502).json({ message: `Could not send verification email: ${issue.message}` });
+    }
     return res.status(500).json({ message: "We could not send another code. Please try again." });
   }
 });
 
 app.post("/api/auth/verify", async (req, res) => {
-  if (missingConfiguration(res)) return;
+  if (missingAuthConfiguration(res)) return;
   const email = cleanEmail(req.body.email);
   const code = String(req.body.code || "").replace(/\s/g, "");
+  if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ message: "Enter a valid email address." });
   if (!/^\d{6}$/.test(code)) return res.status(400).json({ message: "Enter the 6-digit verification code." });
   try {
     const { rows } = await pool.query(
@@ -217,7 +327,7 @@ app.post("/api/auth/verify", async (req, res) => {
     const user = users[0];
     if (!user) return res.status(400).json({ message: "We could not find that account." });
     await pool.query("DELETE FROM anux_verification_codes WHERE email = $1 AND purpose = 'signup'", [email]);
-    setSession(res, user);
+    setSession(req, res, user);
     return res.json({ workspace: workspaceFromRow(user) });
   } catch (verification) {
     console.error("Verification failed", verification);
@@ -226,7 +336,7 @@ app.post("/api/auth/verify", async (req, res) => {
 });
 
 app.post("/api/auth/login", async (req, res) => {
-  if (missingConfiguration(res)) return;
+  if (missingAuthConfiguration(res)) return;
   const email = cleanEmail(req.body.email);
   const password = String(req.body.password || "");
   if (!/^\S+@\S+\.\S+$/.test(email) || !password) return res.status(400).json({ message: "Enter your email and password." });
@@ -235,7 +345,7 @@ app.post("/api/auth/login", async (req, res) => {
     const user = rows[0];
     if (!user || !(await bcrypt.compare(password, user.password_hash))) return res.status(401).json({ message: "Email or password is incorrect." });
     if (!user.verified_at) return res.status(403).json({ message: "Verify your email before logging in.", needsVerification: true, email });
-    setSession(res, user);
+    setSession(req, res, user);
     return res.json({ workspace: workspaceFromRow(user) });
   } catch (login) {
     console.error("Login failed", login);
@@ -244,7 +354,7 @@ app.post("/api/auth/login", async (req, res) => {
 });
 
 app.post("/api/auth/logout", (req, res) => {
-  res.clearCookie("anux_session", { path: "/", httpOnly: true, sameSite: "lax", secure: isProduction });
+  res.clearCookie("anux_session", cookieOptions(req));
   res.status(204).end();
 });
 
@@ -252,12 +362,10 @@ app.get("/api/auth/me", currentUser, (req, res) => res.json({ workspace: workspa
 
 app.put("/api/workspace", currentUser, async (req, res) => {
   const plan = req.body.plan && typeof req.body.plan === "object" ? req.body.plan : {};
-  const solved = Array.isArray(req.body.solved) ? req.body.solved.filter((id) => typeof id === "string").slice(0, 1000) : [];
-  const activity = req.body.activity && typeof req.body.activity === "object" ? req.body.activity : {};
   try {
     const { rows } = await pool.query(
-      "UPDATE anux_users SET learning_plan = $1::jsonb, solved = $2::jsonb, activity = $3::jsonb, updated_at = NOW() WHERE id = $4 RETURNING id, name, email, learning_plan, solved, activity",
-      [JSON.stringify(plan), JSON.stringify(solved), JSON.stringify(activity), req.user.id],
+      "UPDATE anux_users SET learning_plan = $1::jsonb, updated_at = NOW() WHERE id = $2 RETURNING id, name, email, learning_plan, solved, activity",
+      [JSON.stringify(plan), req.user.id],
     );
     return res.json({ workspace: workspaceFromRow(rows[0]) });
   } catch (save) {
@@ -266,18 +374,73 @@ app.put("/api/workspace", currentUser, async (req, res) => {
   }
 });
 
-app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.post("/api/practice/run", currentUser, async (req, res) => {
+  const { problemId, language, code } = req.body || {};
+  const evaluation = await evaluateSubmission({ problemId, language, code, includeHidden: false });
+  if (evaluation.errorStatus) {
+    return res.status(evaluation.errorStatus).json({ message: evaluation.message });
+  }
+  return res.json(evaluation);
+});
+
+app.post("/api/practice/submit", currentUser, async (req, res) => {
+  const { problemId, language, code } = req.body || {};
+  const evaluation = await evaluateSubmission({ problemId, language, code, includeHidden: true });
+  if (evaluation.errorStatus) {
+    return res.status(evaluation.errorStatus).json({ message: evaluation.message });
+  }
+  if (!evaluation.passed) {
+    return res.json(evaluation);
+  }
+  try {
+    const existingSolved = Array.isArray(req.user.solved) ? req.user.solved : [];
+    const existingActivity = req.user.activity && typeof req.user.activity === "object" ? req.user.activity : {};
+    const alreadySolved = existingSolved.includes(problemId);
+    const nextSolved = alreadySolved ? existingSolved : [...existingSolved, problemId];
+    const today = new Date().toISOString().slice(0, 10);
+    const nextActivity = alreadySolved
+      ? existingActivity
+      : { ...existingActivity, [today]: (Number(existingActivity[today]) || 0) + 1 };
+
+    const { rows } = await pool.query(
+      "UPDATE anux_users SET solved = $1::jsonb, activity = $2::jsonb, updated_at = NOW() WHERE id = $3 RETURNING id, name, email, learning_plan, solved, activity",
+      [JSON.stringify(nextSolved), JSON.stringify(nextActivity), req.user.id],
+    );
+    return res.json({ ...evaluation, workspace: workspaceFromRow(rows[0]) });
+  } catch (save) {
+    console.error("Submission save failed", save);
+    return res.status(500).json({ message: "Your solution passed, but we could not save your progress. Please try again." });
+  }
+});
+
+app.get("/api/health", (_req, res) => res.json({
+  status: "ok",
+  configured: {
+    database: Boolean(pool),
+    authSecret: Boolean(authSecret),
+    email: Boolean(resend && resendFromEmail),
+    judge0: Boolean(cleanEnv(process.env.JUDGE0_BATCH_API_BATCH_LINK)),
+  },
+}));
+
+app.all("/api/{*splat}", (_req, res) => res.status(404).json({ message: "API route not found." }));
+
 app.use(express.static(path.join(__dirname, "dist"), { index: false, maxAge: isProduction ? "1h" : 0 }));
 
 const protectedPages = ["/dashboard", "/practice", "/coach"];
-app.get(protectedPages, currentUser, (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
-app.get("/practice/*splat", currentUser, (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
+app.get(protectedPages, requirePageUser, (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
+app.get("/practice/*splat", requirePageUser, (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
 app.get("/{*splat}", (_req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
 
-initDatabase()
-  .then(seedDemoUserWhenEnabled)
-  .then(() => app.listen(port, "0.0.0.0", () => console.log(`ANUX server listening on ${port}`)))
-  .catch((error) => {
-    console.error("Database initialization failed", error);
-    process.exit(1);
-  });
+export { app };
+export default app;
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (!isVercel && isDirectRun) {
+  ensureInitialized()
+    .then(() => app.listen(port, "0.0.0.0", () => console.log(`ANUX server listening on ${port}`)))
+    .catch((error) => {
+      console.error("Database initialization failed", error);
+      process.exit(1);
+    });
+}

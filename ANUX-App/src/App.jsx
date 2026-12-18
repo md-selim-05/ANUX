@@ -12,12 +12,96 @@ const prompts = [
 ];
 
 const problems = [
-  { id: "two-sum", title: "Two Sum", topic: "Arrays & Hashing", level: "Easy", time: "15 min", prompt: "Given an array of integers and a target, return the indices of the two numbers that add up to the target.", starter: "function twoSum(nums, target) {\n  // Write your solution here\n}\n" },
-  { id: "valid-parentheses", title: "Valid Parentheses", topic: "Stacks", level: "Easy", time: "20 min", prompt: "Given a string containing brackets, determine whether every opening bracket is closed in the correct order.", starter: "function isValid(input) {\n  // Write your solution here\n}\n" },
-  { id: "longest-substring", title: "Longest Substring", topic: "Sliding Window", level: "Medium", time: "30 min", prompt: "Find the length of the longest substring without repeating characters.", starter: "function lengthOfLongestSubstring(text) {\n  // Write your solution here\n}\n" },
-  { id: "binary-search", title: "Binary Search", topic: "Searching", level: "Easy", time: "20 min", prompt: "Return the index of a target in a sorted array, or -1 when it is not present.", starter: "function search(values, target) {\n  // Write your solution here\n}\n" },
-  { id: "reverse-linked-list", title: "Reverse Linked List", topic: "Linked Lists", level: "Medium", time: "25 min", prompt: "Reverse a singly linked list and return its new head.", starter: "function reverseList(head) {\n  // Write your solution here\n}\n" },
-  { id: "climbing-stairs", title: "Climbing Stairs", topic: "Dynamic Programming", level: "Easy", time: "20 min", prompt: "Count the distinct ways to climb a staircase when you can take one or two steps.", starter: "function climbStairs(n) {\n  // Write your solution here\n}\n" },
+  {
+    id: "two-sum",
+    title: "Two Sum",
+    topic: "Arrays & Hashing",
+    level: "Easy",
+    time: "15 min",
+    prompt: "Given an array of integers and a target, return the indices of the two numbers that add up to the target.",
+    example: { input: "nums = [2, 7, 11, 15], target = 9", output: "[0, 1]" },
+    starter: "function twoSum(nums, target) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "def two_sum(nums, target):\n    # Write your solution here\n    pass\n",
+      cpp: "class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        // Write your solution here\n        return {};\n    }\n};\n",
+      java: "class Solution {\n    public int[] twoSum(int[] nums, int target) {\n        // Write your solution here\n        return new int[]{};\n    }\n}\n",
+    },
+  },
+  {
+    id: "valid-parentheses",
+    title: "Valid Parentheses",
+    topic: "Stacks",
+    level: "Easy",
+    time: "20 min",
+    prompt: "Given a string containing brackets, determine whether every opening bracket is closed in the correct order.",
+    example: { input: 'input = "()[]{}"', output: "true" },
+    starter: "function isValid(input) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "def is_valid(input):\n    # Write your solution here\n    pass\n",
+      cpp: "class Solution {\npublic:\n    bool isValid(string input) {\n        // Write your solution here\n        return false;\n    }\n};\n",
+      java: "class Solution {\n    public boolean isValid(String input) {\n        // Write your solution here\n        return false;\n    }\n}\n",
+    },
+  },
+  {
+    id: "longest-substring",
+    title: "Longest Substring",
+    topic: "Sliding Window",
+    level: "Medium",
+    time: "30 min",
+    prompt: "Find the length of the longest substring without repeating characters.",
+    example: { input: 'text = "abcabcbb"', output: "3" },
+    starter: "function lengthOfLongestSubstring(text) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "def length_of_longest_substring(text):\n    # Write your solution here\n    pass\n",
+      cpp: "class Solution {\npublic:\n    int lengthOfLongestSubstring(string text) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+      java: "class Solution {\n    public int lengthOfLongestSubstring(String text) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    },
+  },
+  {
+    id: "binary-search",
+    title: "Binary Search",
+    topic: "Searching",
+    level: "Easy",
+    time: "20 min",
+    prompt: "Return the index of a target in a sorted array, or -1 when it is not present.",
+    example: { input: "values = [-1, 0, 3, 5, 9, 12], target = 9", output: "4" },
+    starter: "function search(values, target) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "def search(values, target):\n    # Write your solution here\n    pass\n",
+      cpp: "class Solution {\npublic:\n    int search(vector<int>& values, int target) {\n        // Write your solution here\n        return -1;\n    }\n};\n",
+      java: "class Solution {\n    public int search(int[] values, int target) {\n        // Write your solution here\n        return -1;\n    }\n}\n",
+    },
+  },
+  {
+    id: "reverse-linked-list",
+    title: "Reverse Linked List",
+    topic: "Linked Lists",
+    level: "Medium",
+    time: "25 min",
+    prompt: "Reverse a singly linked list and return its new head.",
+    example: { input: "head = [1, 2, 3, 4, 5]", output: "[5, 4, 3, 2, 1]" },
+    starter: "// ListNode has { val, next }\nfunction reverseList(head) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "# ListNode has .val and .next\ndef reverse_list(head):\n    # Write your solution here\n    pass\n",
+      cpp: "// ListNode has int val; ListNode *next;\nclass Solution {\npublic:\n    ListNode* reverseList(ListNode* head) {\n        // Write your solution here\n        return nullptr;\n    }\n};\n",
+      java: "// ListNode has int val; ListNode next;\nclass Solution {\n    public ListNode reverseList(ListNode head) {\n        // Write your solution here\n        return null;\n    }\n}\n",
+    },
+  },
+  {
+    id: "climbing-stairs",
+    title: "Climbing Stairs",
+    topic: "Dynamic Programming",
+    level: "Easy",
+    time: "20 min",
+    prompt: "Count the distinct ways to climb a staircase when you can take one or two steps.",
+    example: { input: "n = 3", output: "3" },
+    starter: "function climbStairs(n) {\n  // Write your solution here\n}\n",
+    starters: {
+      python: "def climb_stairs(n):\n    # Write your solution here\n    pass\n",
+      cpp: "class Solution {\npublic:\n    int climbStairs(int n) {\n        // Write your solution here\n        return 0;\n    }\n};\n",
+      java: "class Solution {\n    public int climbStairs(int n) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    },
+  },
 ];
 
 const languages = [
@@ -28,11 +112,8 @@ const languages = [
 ];
 
 function starterFor(problem, language) {
-  const name = problem.id.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("");
-  if (language === "python") return `def ${problem.id.replaceAll("-", "_")}(values, target):\n    # Write your solution here\n    pass\n`;
-  if (language === "cpp") return `#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    // Write your solution for ${name}\n};\n`;
-  if (language === "java") return `class Solution {\n    // Write your solution for ${name}\n}\n`;
-  return problem.starter;
+  if (language === "javascript") return problem.starter;
+  return problem.starters?.[language] || problem.starter;
 }
 
 async function api(url, options = {}) {
@@ -42,7 +123,12 @@ async function api(url, options = {}) {
     ...options,
   });
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || "Something went wrong. Please try again.");
+  if (!response.ok) {
+    const error = new Error(data.message || "Something went wrong. Please try again.");
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
   return data;
 }
 
@@ -109,7 +195,7 @@ function App() {
   }
   function navigate(to) {
     window.history.pushState({}, "", to);
-    setPath(to);
+    setPath(window.location.pathname);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function signOut() {
@@ -127,12 +213,15 @@ function App() {
   let page;
   if (workspace.loading && guarded) page = <main className="empty-page"><p>Checking your secure session…</p></main>;
   else if (path === "/" || path === "") page = <Landing onNavigate={navigate} />;
-  else if (path === "/login" || path === "/signup") page = <Auth mode={path.slice(1)} onNavigate={navigate} onAuthenticate={(result) => setWorkspace({ ...result, loading: false })} />;
+  else if (path === "/login" || path === "/signup") page = <Auth key={path} mode={path.slice(1)} onNavigate={navigate} onAuthenticate={(result) => setWorkspace({ ...result, loading: false })} />;
   else if (path === "/verify") page = <Verify onNavigate={navigate} onAuthenticate={(result) => setWorkspace({ ...result, loading: false })} />;
   else if (path === "/coach") page = <Coach workspace={workspace} update={update} onNavigate={navigate} />;
   else if (path === "/dashboard") page = <Dashboard workspace={workspace} update={update} onNavigate={navigate} />;
   else if (path === "/practice") page = <Practice workspace={workspace} onNavigate={navigate} />;
-  else if (path.startsWith("/practice/")) page = <Problem workspace={workspace} update={update} id={path.split("/").pop()} onNavigate={navigate} notify={setNotice} />;
+  else if (path.startsWith("/practice/")) {
+    const problemId = path.split("/").filter(Boolean).pop();
+    page = <Problem key={problemId} workspace={workspace} id={problemId} onNavigate={navigate} notify={setNotice} onWorkspaceUpdate={(saved) => setWorkspace({ ...saved, loading: false })} />;
+  }
   else page = <NotFound onNavigate={navigate} />;
 
   return <>
@@ -197,7 +286,8 @@ function Auth({ mode, onNavigate, onAuthenticate }) {
   async function submit(event) {
     event.preventDefault();
     setError("");
-    if ((signup && !name.trim()) || !email.trim() || password.length < 8) { setError("Enter your details and use a password of at least 8 characters."); return; }
+    if (signup && name.trim().length < 2) { setError("Enter a name with at least 2 characters."); return; }
+    if (!email.trim() || password.length < 8) { setError("Enter your details and use a password of at least 8 characters."); return; }
     setSubmitting(true);
     try {
       const result = await api(`/api/auth/${signup ? "signup" : "login"}`, { method: "POST", body: JSON.stringify({ name, email, password }) });
@@ -205,7 +295,7 @@ function Auth({ mode, onNavigate, onAuthenticate }) {
       else { onAuthenticate(result.workspace); onNavigate(result.workspace.plan ? "/dashboard" : "/coach"); }
     } catch (requestError) {
       setError(requestError.message);
-      if (requestError.message.includes("Verify your email")) onNavigate(`/verify?email=${encodeURIComponent(email.trim())}`);
+      if (requestError.data?.needsVerification) onNavigate(`/verify?email=${encodeURIComponent(requestError.data.email || email.trim())}`);
     } finally { setSubmitting(false); }
   }
   return <main className="auth-page"><section className="auth-card"><p className="eyebrow"><Sparkles size={15} />ANUX workspace</p><h1>{signup ? "Start your learning journey" : "Welcome back"}</h1><p>{signup ? "Create your account, then tell us what you want to achieve." : "Log in to continue building your momentum."}</p><form onSubmit={submit}>
@@ -217,24 +307,32 @@ function Auth({ mode, onNavigate, onAuthenticate }) {
 }
 
 function Verify({ onNavigate, onAuthenticate }) {
-  const email = new URLSearchParams(window.location.search).get("email") || "";
+  const initialEmail = new URLSearchParams(window.location.search).get("email") || "";
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   async function verify(event) {
-    event.preventDefault(); setError(""); setSubmitting(true);
+    event.preventDefault();
+    setError("");
+    if (!email.trim()) { setError("Enter the email address you signed up with."); return; }
+    setSubmitting(true);
     try {
       const result = await api("/api/auth/verify", { method: "POST", body: JSON.stringify({ email, code }) });
-      onAuthenticate(result.workspace); onNavigate("/coach");
+      onAuthenticate(result.workspace);
+      onNavigate(result.workspace.plan ? "/dashboard" : "/coach");
     } catch (requestError) { setError(requestError.message); } finally { setSubmitting(false); }
   }
   async function resend() {
-    setError(""); setMessage(""); setSubmitting(true);
+    setError("");
+    setMessage("");
+    if (!email.trim()) { setError("Enter the email address you signed up with."); return; }
+    setSubmitting(true);
     try { const result = await api("/api/auth/resend-verification", { method: "POST", body: JSON.stringify({ email }) }); setMessage(result.message); }
     catch (requestError) { setError(requestError.message); } finally { setSubmitting(false); }
   }
-  return <main className="auth-page"><section className="auth-card"><p className="eyebrow"><Sparkles size={15} />VERIFY YOUR EMAIL</p><h1>One final step.</h1><p>We sent a six-digit verification code to <strong>{email || "your email"}</strong>. Verify it to activate your account.</p><form onSubmit={verify}><label>Verification code<input value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="000000" autoComplete="one-time-code" /></label>{error && <p className="form-error">{error}</p>}{message && <p className="form-message">{message}</p>}<button className="button auth-submit" type="submit" disabled={submitting || code.length !== 6}>{submitting ? "Verifying…" : "Verify account"}<ArrowRight size={17} /></button></form><p className="auth-switch">Didn’t receive a code? <button onClick={resend} disabled={submitting}>Send another</button></p></section></main>;
+  return <main className="auth-page"><section className="auth-card"><p className="eyebrow"><Sparkles size={15} />VERIFY YOUR EMAIL</p><h1>One final step.</h1><p>We sent a six-digit verification code to <strong>{email || "your email"}</strong>. Verify it to activate your account.</p><form onSubmit={verify}>{!initialEmail && <label>Email<input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" type="email" autoComplete="email" /></label>}<label>Verification code<input value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="000000" autoComplete="one-time-code" /></label>{error && <p className="form-error">{error}</p>}{message && <p className="form-message">{message}</p>}<button className="button auth-submit" type="submit" disabled={submitting || code.length !== 6}>{submitting ? "Verifying…" : "Verify account"}<ArrowRight size={17} /></button></form><p className="auth-switch">Didn’t receive a code? <button onClick={resend} disabled={submitting}>Send another</button></p></section></main>;
 }
 
 function Coach({ workspace, update, onNavigate }) {
@@ -279,31 +377,82 @@ function Practice({ workspace, onNavigate }) {
   return <main className="app-shell practice-page"><section className="page-heading"><div><p className="eyebrow"><TerminalSquare size={15} />PRACTICE</p><h1>Questions for your current goal.</h1><p>Work through the patterns that move your plan forward.</p></div><div className="solved-badge"><CheckCircle2 size={18} /><strong>{solved.length}</strong> completed</div></section><div className="filter-row">{["All", "Easy", "Medium"].map((item) => <button key={item} className={filter === item ? "active" : ""} onClick={() => setFilter(item)}>{item}</button>)}</div><section className="question-list">{list.map((problem, index) => <button className="question-row" key={problem.id} onClick={() => onNavigate(`/practice/${problem.id}`)}><span className={solved.includes(problem.id) ? "question-status complete" : "question-status"}>{solved.includes(problem.id) ? <Check size={15} /> : String(index + 1).padStart(2, "0")}</span><div><h2>{problem.title}</h2><p>{problem.topic} · {problem.time}</p></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span><ChevronRight className="row-arrow" size={18} /></button>)}</section></main>;
 }
 
-function Problem({ workspace, update, id, onNavigate, notify }) {
+function Problem({ workspace, id, onNavigate, notify, onWorkspaceUpdate }) {
   const problem = problems.find((item) => item.id === id);
   const [language, setLanguage] = useState("javascript");
   const [codes, setCodes] = useState(() => ({ javascript: problem?.starter || "" }));
   const [modal, setModal] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [lastOutput, setLastOutput] = useState({ tone: "neutral", text: "Write your solution, then run sample tests before submitting." });
   if (!problem) return <NotFound onNavigate={onNavigate} />;
   const solved = (workspace.solved || []).includes(id);
   const code = codes[language] ?? starterFor(problem, language);
+  const languageLabel = languages.find((item) => item.id === language)?.label;
   function changeLanguage(nextLanguage) {
     setLanguage(nextLanguage);
-    setCodes((current) => current[nextLanguage] ? current : { ...current, [nextLanguage]: starterFor(problem, nextLanguage) });
+    setCodes((current) => current[nextLanguage] !== undefined ? current : { ...current, [nextLanguage]: starterFor(problem, nextLanguage) });
+    setLastOutput({ tone: "neutral", text: `Switched to ${languages.find((item) => item.id === nextLanguage)?.label}. Run sample tests to check your code.` });
+  }
+  async function runTests() {
+    if (!code.trim()) { notify("Add a solution before running tests."); return; }
+    setBusy("run");
+    try {
+      const result = await api("/api/practice/run", {
+        method: "POST",
+        body: JSON.stringify({ problemId: id, language, code }),
+      });
+      setLastOutput({ tone: result.passed ? "pass" : "fail", text: `${result.status}: ${result.message}` });
+      setModal({ kind: "test", result });
+    } catch (error) {
+      setLastOutput({ tone: "fail", text: error.message });
+      setModal({ kind: "error", result: { passed: false, status: "Execution Unavailable", message: error.message, results: [] } });
+    } finally {
+      setBusy("");
+    }
   }
   async function submit() {
     if (!code.trim()) { notify("Add a solution before submitting."); return; }
-    const today = new Date().toISOString().slice(0, 10);
-    const nextSolved = solved ? workspace.solved : [...(workspace.solved || []), id];
-    await update({ ...workspace, solved: nextSolved, activity: { ...(workspace.activity || {}), [today]: ((workspace.activity || {})[today] || 0) + (solved ? 0 : 1) } });
-    setModal("submitted");
+    setBusy("submit");
+    try {
+      const result = await api("/api/practice/submit", {
+        method: "POST",
+        body: JSON.stringify({ problemId: id, language, code }),
+      });
+      if (result.passed && result.workspace) {
+        onWorkspaceUpdate(result.workspace);
+        setLastOutput({ tone: "pass", text: `Accepted: ${result.message}` });
+        setModal({ kind: "submitted", result });
+      } else {
+        setLastOutput({ tone: "fail", text: `${result.status}: ${result.message}` });
+        setModal({ kind: "failed", result });
+      }
+    } catch (error) {
+      setLastOutput({ tone: "fail", text: error.message });
+      setModal({ kind: "error", result: { passed: false, status: "Submission Failed", message: error.message, results: [] } });
+    } finally {
+      setBusy("");
+    }
   }
-  return <main className="problem-page"><button className="back-link" onClick={() => onNavigate("/practice")}>← Back to practice</button><section className="problem-grid"><article className="problem-description"><div className="problem-title"><div><p className="eyebrow">{problem.topic}</p><h1>{problem.title}</h1></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span></div><p>{problem.prompt}</p><div className="example-box"><small>EXAMPLE</small><code>Input: [2, 7, 11, 15], target = 9<br />Output: [0, 1]</code></div><div className="problem-tip"><Sparkles size={17} /><div><strong>Coach hint</strong><span>Start by naming the values you need to remember as you scan the input.</span></div></div></article><section className="code-panel"><div className="code-toolbar"><label className="language-select"><Code2 size={16} /><select aria-label="Programming language" value={language} onChange={(event) => changeLanguage(event.target.value)}>{languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>{solved && <span className="completed-label"><Check size={14} />Completed</span>}</div><textarea aria-label="Code editor" value={code} onChange={(event) => setCodes((current) => ({ ...current, [language]: event.target.value }))} spellCheck="false" /><div className="run-output">Choose a language, then run your sample test case.</div><div className="code-actions"><button className="outline-button" onClick={() => setModal("test")}><Play size={15} />Run tests</button><button className="button button-small" onClick={submit}>Submit solution <ArrowRight size={15} /></button></div></section></section>{modal && <PracticeModal type={modal} language={languages.find((item) => item.id === language)?.label} onClose={() => { setModal(null); if (modal === "submitted") onNavigate("/practice"); }} />}</main>;
+  return <main className="problem-page"><button className="back-link" onClick={() => onNavigate("/practice")}>← Back to practice</button><section className="problem-grid"><article className="problem-description"><div className="problem-title"><div><p className="eyebrow">{problem.topic}</p><h1>{problem.title}</h1></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span></div><p>{problem.prompt}</p><div className="example-box"><small>EXAMPLE</small><code>Input: {problem.example.input}<br />Output: {problem.example.output}</code></div><div className="problem-tip"><Sparkles size={17} /><div><strong>Coach hint</strong><span>Start by naming the values you need to remember as you scan the input.</span></div></div></article><section className="code-panel"><div className="code-toolbar"><label className="language-select"><Code2 size={16} /><select aria-label="Programming language" value={language} onChange={(event) => changeLanguage(event.target.value)}>{languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>{solved && <span className="completed-label"><Check size={14} />Completed</span>}</div><textarea aria-label="Code editor" value={code} onChange={(event) => setCodes((current) => ({ ...current, [language]: event.target.value }))} spellCheck="false" /><div className={`run-output run-output-${lastOutput.tone}`}>{lastOutput.tone === "pass" ? <CheckCircle2 size={15} /> : lastOutput.tone === "fail" ? <X size={15} /> : null}{lastOutput.text}</div><div className="code-actions"><button className="outline-button" onClick={runTests} disabled={Boolean(busy)}><Play size={15} />{busy === "run" ? "Running…" : "Run tests"}</button><button className="button button-small" onClick={submit} disabled={Boolean(busy)}>{busy === "submit" ? "Testing…" : "Submit solution"} <ArrowRight size={15} /></button></div></section></section>{modal && <PracticeModal kind={modal.kind} result={modal.result} language={languageLabel} onClose={() => { const wasSubmitted = modal.kind === "submitted"; setModal(null); if (wasSubmitted) onNavigate("/practice"); }} />}</main>;
 }
 
-function PracticeModal({ type, language, onClose }) {
-  const submitted = type === "submitted";
-  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><section className="practice-modal" role="dialog" aria-modal="true" aria-labelledby="practice-modal-title" onMouseDown={(event) => event.stopPropagation()}><button className="modal-close" aria-label="Close dialog" onClick={onClose}><X size={18} /></button><span className={submitted ? "modal-icon success" : "modal-icon"}>{submitted ? <CheckCircle2 size={23} /> : <Play size={21} />}</span><p className="eyebrow">{submitted ? "SOLUTION SUBMITTED" : "SAMPLE TEST CASE"}</p><h2 id="practice-modal-title">{submitted ? "Great progress." : `Ready to test your ${language} solution?`}</h2>{submitted ? <p>Your solution is recorded and your dashboard progress has been updated.</p> : <div className="test-case"><div><small>INPUT</small><code>[2, 7, 11, 15], target = 9</code></div><div><small>EXPECTED OUTPUT</small><code>[0, 1]</code></div><div><small>STATUS</small><strong><CheckCircle2 size={15} />Ready to run</strong></div></div>}<button className="button" onClick={onClose}>{submitted ? "Back to practice" : "Close test case"}<ArrowRight size={16} /></button></section></div>;
+function PracticeModal({ kind, result, language, onClose }) {
+  const passed = Boolean(result?.passed);
+  const submitted = kind === "submitted" && passed;
+  const eyebrow = submitted
+    ? "SOLUTION ACCEPTED"
+    : kind === "test"
+      ? passed ? "SAMPLE TESTS PASSED" : "SAMPLE TESTS FAILED"
+      : kind === "failed"
+        ? "SUBMISSION REJECTED"
+        : "EXECUTION ERROR";
+  const heading = submitted
+    ? "Great progress."
+    : passed
+      ? `All ${result.passedCount}/${result.totalCount} sample tests passed.`
+      : result?.status || "Tests did not pass";
+  const cases = Array.isArray(result?.results) ? result.results.slice(0, 6) : [];
+  return <div className="modal-backdrop" role="presentation" onMouseDown={onClose}><section className="practice-modal" role="dialog" aria-modal="true" aria-labelledby="practice-modal-title" onMouseDown={(event) => event.stopPropagation()}><button className="modal-close" aria-label="Close dialog" onClick={onClose}><X size={18} /></button><span className={passed ? "modal-icon success" : "modal-icon fail"}>{passed ? <CheckCircle2 size={23} /> : <X size={23} />}</span><p className="eyebrow">{eyebrow}</p><h2 id="practice-modal-title">{heading}</h2><p>{result?.message || `Checked your ${language} solution.`}{submitted ? " Your dashboard progress has been updated." : ""}</p>{cases.length > 0 && <div className="test-case">{cases.map((item) => <div key={item.index} className={item.passed ? "case-pass" : "case-fail"}><small>TEST {item.index}{item.hidden ? " · HIDDEN" : ""} · {item.passed ? "PASSED" : "FAILED"}</small>{!item.hidden && <code>Input: {item.input}</code>}{!item.hidden && <code>Expected: {item.expected}</code>}{item.error ? <code>Error: {item.error}</code> : !item.hidden ? <code>Actual: {item.actual}</code> : null}<strong>{item.passed ? <><CheckCircle2 size={14} />Passed</> : <><X size={14} />Failed</>}</strong></div>)}</div>}<button className="button" onClick={onClose}>{submitted ? "Back to practice" : "Keep editing"}<ArrowRight size={16} /></button></section></div>;
 }
 
 function NotFound({ onNavigate }) { return <main className="empty-page"><h1>That page is not here.</h1><button className="button" onClick={() => onNavigate("/")}>Go home <ArrowRight size={16} /></button></main>; }

@@ -9,9 +9,11 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL is required to seed the demo account.");
 }
 
+const databaseHost = new URL(databaseUrl).hostname;
+const usesLocalDatabase = ["localhost", "127.0.0.1", "::1", "postgres"].includes(databaseHost);
 const pool = new Pool({
   connectionString: databaseUrl,
-  ssl: databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1") ? false : { rejectUnauthorized: false },
+  ssl: usesLocalDatabase ? false : { rejectUnauthorized: false },
 });
 
 try {
