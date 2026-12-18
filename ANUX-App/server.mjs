@@ -481,7 +481,8 @@ const GUIDE_CODE_LANGUAGES = {
   cpp: "C++",
   java: "Java",
 };
-const DEFAULT_GROQ_MODEL = "qwen/qwen3.6-27b";
+const DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GROQ_PREFERRED_MODELS = ["qwen3", "llama-3.3-70b", "gpt-oss-120b", "llama-4", "llama-3.1-8b", "gpt-oss-20b"];
 const GROQ_EXCLUDED_MODELS = ["whisper", "guard", "tts", "playai", "orpheus", "compound", "embed", "safeguard"];
 let cachedGroqModel = null;
@@ -585,7 +586,7 @@ async function callGroqGuide({ apiKey, systemPrompt, messages }) {
   let model = pinnedModel || cachedGroqModel || DEFAULT_GROQ_MODEL;
   let response = await requestGroqCompletion({ apiKey, model, systemPrompt, messages });
 
-  if (!response.ok && !pinnedModel && (response.status === 404 || response.status === 400)) {
+  if (!response.ok && (response.status === 404 || response.status === 400)) {
     const fallbackModel = await pickGroqChatModel(apiKey).catch(() => null);
     if (fallbackModel && fallbackModel !== model) {
       model = fallbackModel;
@@ -599,7 +600,7 @@ async function callGroqGuide({ apiKey, systemPrompt, messages }) {
     throw new Error("The AI Student Guide is temporarily unavailable. Please try again.");
   }
 
-  cachedGroqModel = pinnedModel || model;
+  cachedGroqModel = model;
   const data = await response.json();
   const content = data?.choices?.[0]?.message?.content;
   const cleaned = cleanGuideResponse(content);
@@ -610,7 +611,7 @@ async function callGroqGuide({ apiKey, systemPrompt, messages }) {
 }
 
 async function callGeminiGuide({ apiKey, systemPrompt, messages }) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const contents = messages.map((item) => ({
     role: item.role === "assistant" ? "model" : "user",
     parts: [{ text: item.content }],
@@ -631,7 +632,10 @@ async function callGeminiGuide({ apiKey, systemPrompt, messages }) {
     throw new Error("The AI Student Guide is temporarily unavailable. Please try again.");
   }
   const data = await response.json();
-  const content = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "";
+  const content = (data?.candidates?.[0]?.content?.parts || [])
+    .filter((p) => !p?.thought && typeof p?.text === "string")
+    .map((p) => p.text)
+    .join("");
   const cleaned = cleanGuideResponse(content);
   if (!cleaned) {
     throw new Error("The AI Student Guide returned an empty response. Please try again.");
@@ -685,9 +689,17 @@ app.post("/api/practice/guide", currentUser, async (req, res) => {
   const formattedMessages = formatGuideMessages(messages, code, lastOutput, codeLanguage);
 
   try {
-    const reply = groqApiKey
-      ? await callGroqGuide({ apiKey: groqApiKey, systemPrompt, messages: formattedMessages })
-      : await callGeminiGuide({ apiKey: geminiApiKey, systemPrompt, messages: formattedMessages });
+    let reply;
+    if (groqApiKey) {
+      try {
+        reply = await callGroqGuide({ apiKey: groqApiKey, systemPrompt, messages: formattedMessages });
+      } catch (groqError) {
+        if (!geminiApiKey) throw groqError;
+        reply = await callGeminiGuide({ apiKey: geminiApiKey, systemPrompt, messages: formattedMessages });
+      }
+    } else {
+      reply = await callGeminiGuide({ apiKey: geminiApiKey, systemPrompt, messages: formattedMessages });
+    }
     return res.json({ reply });
   } catch (error) {
     console.error("AI Student Guide failed", error?.message || error);
