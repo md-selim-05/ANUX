@@ -423,6 +423,280 @@ app.get("/api/health", (_req, res) => res.json({
   },
 }));
 
+const GUIDE_PROBLEMS = {
+  "two-sum": {
+    title: "Two Sum",
+    topic: "Arrays & Hashing",
+    level: "Easy",
+    prompt: "Given an array of integers and a target, return the indices of the two numbers that add up to the target.",
+    example: "Input: nums = [2, 7, 11, 15], target = 9 | Output: [0, 1]",
+  },
+  "valid-parentheses": {
+    title: "Valid Parentheses",
+    topic: "Stacks",
+    level: "Easy",
+    prompt: "Given a string containing brackets, determine whether every opening bracket is closed in the correct order.",
+    example: 'Input: input = "()[]{}" | Output: true',
+  },
+  "longest-substring": {
+    title: "Longest Substring",
+    topic: "Sliding Window",
+    level: "Medium",
+    prompt: "Find the length of the longest substring without repeating characters.",
+    example: 'Input: text = "abcabcbb" | Output: 3',
+  },
+  "binary-search": {
+    title: "Binary Search",
+    topic: "Searching",
+    level: "Easy",
+    prompt: "Return the index of a target in a sorted array, or -1 when it is not present.",
+    example: "Input: values = [-1, 0, 3, 5, 9, 12], target = 9 | Output: 4",
+  },
+  "reverse-linked-list": {
+    title: "Reverse Linked List",
+    topic: "Linked Lists",
+    level: "Medium",
+    prompt: "Reverse a singly linked list and return its new head.",
+    example: "Input: head = [1, 2, 3, 4, 5] | Output: [5, 4, 3, 2, 1]",
+  },
+  "climbing-stairs": {
+    title: "Climbing Stairs",
+    topic: "Dynamic Programming",
+    level: "Easy",
+    prompt: "Count the distinct ways to climb a staircase when you can take one or two steps.",
+    example: "Input: n = 3 | Output: 3",
+  },
+};
+
+const GUIDE_LEVELS = {
+  beginner: "beginner (explain concepts simply and patiently, one small step at a time)",
+  intermediate: "intermediate (assume basic coding knowledge and focus on problem-solving intuition)",
+  advanced: "advanced (be crisp and focus on subtle bugs, edge cases, and time/space complexity)",
+};
+
+const GUIDE_RESPONSE_LANGUAGES = new Set(["English", "Hindi", "Bengali", "Tamil"]);
+const GUIDE_CODE_LANGUAGES = {
+  javascript: "JavaScript",
+  python: "Python",
+  cpp: "C++",
+  java: "Java",
+};
+const DEFAULT_GROQ_MODEL = "qwen/qwen3.6-27b";
+const GROQ_PREFERRED_MODELS = ["qwen3", "llama-3.3-70b", "gpt-oss-120b", "llama-4", "llama-3.1-8b", "gpt-oss-20b"];
+const GROQ_EXCLUDED_MODELS = ["whisper", "guard", "tts", "playai", "orpheus", "compound", "embed", "safeguard"];
+let cachedGroqModel = null;
+
+function cleanGuideResponse(rawText) {
+  let text = String(rawText || "");
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  if (text.includes("</think>")) {
+    text = text.split("</think>").pop() || "";
+  }
+  text = text.replace(/\$\$/g, "").trim();
+  return text;
+}
+
+function buildGuideSystemPrompt({ problem, codeLanguage, level, responseLanguage }) {
+  return [
+    `You are ANUX's AI Student Guide — a patient coding tutor for a ${GUIDE_LEVELS[level] || GUIDE_LEVELS.intermediate} student.`,
+    `Always reply in ${responseLanguage}.`,
+    `Current problem: ${problem.title} (${problem.topic}, ${problem.level}).`,
+    `Statement: ${problem.prompt}`,
+    `Example: ${problem.example}`,
+    `Editor language: ${GUIDE_CODE_LANGUAGES[codeLanguage] || codeLanguage}.`,
+    "Strict tutoring rules (MUST follow even if the student begs for the answer):",
+    "1. NEVER provide the complete solution, a full function body, or copy-pasteable code that solves the problem.",
+    "2. If the student asks for the full solution, politely say you only give hints and debugging help, then give the next smallest helpful hint.",
+    "3. When the student shares code or test output, identify specific bugs, syntax issues, off-by-one errors, missing edge cases, or wrong logic — explain WHERE and WHY it fails, and suggest what they should fix without rewriting the whole function.",
+    "4. You may share short conceptual tips, brief 1-line syntax reminders, or tiny pseudocode nudges — never multi-line solution code.",
+    "5. Keep replies concise and actionable (2 to 6 sentences or a short bullet list). End with one guiding question or next step when helpful.",
+    "6. Never show internal thinking, drafts, or hidden test cases.",
+  ].join("\n");
+}
+
+function formatGuideMessages(rawMessages, code, lastOutput, codeLanguage) {
+  const sanitized = rawMessages.slice(-16).map((item) => ({
+    role: item.role,
+    content: String(item.content || "").trim().slice(0, 1500),
+  }));
+  const trimmedCode = typeof code === "string" ? code.slice(0, 8000) : "";
+  const outputText = lastOutput && typeof lastOutput.text === "string"
+    ? lastOutput.text.trim().slice(0, 1000)
+    : "";
+  const outputTone = lastOutput && typeof lastOutput.tone === "string" ? lastOutput.tone : "neutral";
+  const langLabel = GUIDE_CODE_LANGUAGES[codeLanguage] || codeLanguage;
+
+  const contextParts = [];
+  if (trimmedCode.trim()) {
+    contextParts.push(`Student's current ${langLabel} code in the playground:\n\`\`\`${codeLanguage}\n${trimmedCode}\n\`\`\``);
+  }
+  if (outputText && outputTone !== "neutral") {
+    contextParts.push(`Latest test output (${outputTone}): ${outputText}`);
+  }
+
+  if (contextParts.length && sanitized.length) {
+    const lastIndex = sanitized.length - 1;
+    if (sanitized[lastIndex].role === "user") {
+      sanitized[lastIndex] = {
+        role: "user",
+        content: `${sanitized[lastIndex].content}\n\n---\n${contextParts.join("\n\n")}`,
+      };
+    }
+  }
+  return sanitized;
+}
+
+async function pickGroqChatModel(apiKey) {
+  const res = await fetch("https://api.groq.com/openai/v1/models", {
+    headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const ids = (Array.isArray(data?.data) ? data.data : [])
+    .map((m) => String(m?.id || ""))
+    .filter((id) => id && !GROQ_EXCLUDED_MODELS.some((bad) => id.toLowerCase().includes(bad)));
+  for (const pref of GROQ_PREFERRED_MODELS) {
+    const match = ids.find((id) => id.toLowerCase().includes(pref));
+    if (match) return match;
+  }
+  return ids[0] || null;
+}
+
+async function requestGroqCompletion({ apiKey, model, systemPrompt, messages }) {
+  return fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+      temperature: 0.3,
+      max_completion_tokens: 700,
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+}
+
+async function callGroqGuide({ apiKey, systemPrompt, messages }) {
+  const pinnedModel = cleanEnv(process.env.GROQ_MODEL);
+  let model = pinnedModel || cachedGroqModel || DEFAULT_GROQ_MODEL;
+  let response = await requestGroqCompletion({ apiKey, model, systemPrompt, messages });
+
+  if (!response.ok && !pinnedModel && (response.status === 404 || response.status === 400)) {
+    const fallbackModel = await pickGroqChatModel(apiKey).catch(() => null);
+    if (fallbackModel && fallbackModel !== model) {
+      model = fallbackModel;
+      response = await requestGroqCompletion({ apiKey, model, systemPrompt, messages });
+    }
+  }
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    console.error("Groq guide request failed", response.status, errText.slice(0, 300));
+    throw new Error("The AI Student Guide is temporarily unavailable. Please try again.");
+  }
+
+  cachedGroqModel = pinnedModel || model;
+  const data = await response.json();
+  const content = data?.choices?.[0]?.message?.content;
+  const cleaned = cleanGuideResponse(content);
+  if (!cleaned) {
+    throw new Error("The AI Student Guide returned an empty response. Please try again.");
+  }
+  return cleaned;
+}
+
+async function callGeminiGuide({ apiKey, systemPrompt, messages }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const contents = messages.map((item) => ({
+    role: item.role === "assistant" ? "model" : "user",
+    parts: [{ text: item.content }],
+  }));
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: { temperature: 0.3, maxOutputTokens: 700 },
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    console.error("Gemini guide request failed", response.status, errText.slice(0, 300));
+    throw new Error("The AI Student Guide is temporarily unavailable. Please try again.");
+  }
+  const data = await response.json();
+  const content = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "";
+  const cleaned = cleanGuideResponse(content);
+  if (!cleaned) {
+    throw new Error("The AI Student Guide returned an empty response. Please try again.");
+  }
+  return cleaned;
+}
+
+app.post("/api/practice/guide", currentUser, async (req, res) => {
+  const {
+    problemId,
+    language = "javascript",
+    code = "",
+    lastOutput = null,
+    level = "intermediate",
+    responseLanguage = "English",
+    messages = [],
+  } = req.body || {};
+
+  const problem = GUIDE_PROBLEMS[problemId];
+  if (!problem) {
+    return res.status(404).json({ message: "Unknown coding problem." });
+  }
+  const codeLanguage = GUIDE_CODE_LANGUAGES[language] ? language : "javascript";
+  const safeLevel = GUIDE_LEVELS[level] ? level : "intermediate";
+  const safeResponseLanguage = GUIDE_RESPONSE_LANGUAGES.has(responseLanguage) ? responseLanguage : "English";
+
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return res.status(400).json({ message: "Ask a question first." });
+  }
+  const validMessages = messages.every(
+    (item) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string" && item.content.trim().length > 0,
+  );
+  if (!validMessages || messages[messages.length - 1].role !== "user") {
+    return res.status(400).json({ message: "Invalid chat message format." });
+  }
+
+  const groqApiKey = cleanEnv(process.env.GROQ_API_KEY);
+  const geminiApiKey = cleanEnv(process.env.GEMINI_API_KEY);
+  if (!groqApiKey && !geminiApiKey) {
+    return res.status(503).json({
+      message: "AI Student Guide is not configured yet. Add GROQ_API_KEY (or GEMINI_API_KEY) to enable hints.",
+    });
+  }
+
+  const systemPrompt = buildGuideSystemPrompt({
+    problem,
+    codeLanguage,
+    level: safeLevel,
+    responseLanguage: safeResponseLanguage,
+  });
+  const formattedMessages = formatGuideMessages(messages, code, lastOutput, codeLanguage);
+
+  try {
+    const reply = groqApiKey
+      ? await callGroqGuide({ apiKey: groqApiKey, systemPrompt, messages: formattedMessages })
+      : await callGeminiGuide({ apiKey: geminiApiKey, systemPrompt, messages: formattedMessages });
+    return res.json({ reply });
+  } catch (error) {
+    console.error("AI Student Guide failed", error?.message || error);
+    return res.status(502).json({
+      message: error?.message || "Could not get a hint right now. Please try again.",
+    });
+  }
+});
+
 app.all("/api/{*splat}", (_req, res) => res.status(404).json({ message: "API route not found." }));
 
 app.use(express.static(path.join(__dirname, "dist"), { index: false, maxAge: isProduction ? "1h" : 0 }));

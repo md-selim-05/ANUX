@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, Bot, Check, CheckCircle2, ChevronRight, Circle,
-  Code2, Flame, LayoutDashboard, LogOut, Play, Sparkles, Target,
+  Code2, Flame, LayoutDashboard, LogOut, Play, RotateCcw, Send, Sparkles, Target,
   TerminalSquare, TrendingUp, X,
 } from "lucide-react";
 
@@ -433,7 +433,216 @@ function Problem({ workspace, id, onNavigate, notify, onWorkspaceUpdate }) {
       setBusy("");
     }
   }
-  return <main className="problem-page"><button className="back-link" onClick={() => onNavigate("/practice")}>← Back to practice</button><section className="problem-grid"><article className="problem-description"><div className="problem-title"><div><p className="eyebrow">{problem.topic}</p><h1>{problem.title}</h1></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span></div><p>{problem.prompt}</p><div className="example-box"><small>EXAMPLE</small><code>Input: {problem.example.input}<br />Output: {problem.example.output}</code></div><div className="problem-tip"><Sparkles size={17} /><div><strong>Coach hint</strong><span>Start by naming the values you need to remember as you scan the input.</span></div></div></article><section className="code-panel"><div className="code-toolbar"><label className="language-select"><Code2 size={16} /><select aria-label="Programming language" value={language} onChange={(event) => changeLanguage(event.target.value)}>{languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>{solved && <span className="completed-label"><Check size={14} />Completed</span>}</div><textarea aria-label="Code editor" value={code} onChange={(event) => setCodes((current) => ({ ...current, [language]: event.target.value }))} spellCheck="false" /><div className={`run-output run-output-${lastOutput.tone}`}>{lastOutput.tone === "pass" ? <CheckCircle2 size={15} /> : lastOutput.tone === "fail" ? <X size={15} /> : null}{lastOutput.text}</div><div className="code-actions"><button className="outline-button" onClick={runTests} disabled={Boolean(busy)}><Play size={15} />{busy === "run" ? "Running…" : "Run tests"}</button><button className="button button-small" onClick={submit} disabled={Boolean(busy)}>{busy === "submit" ? "Testing…" : "Submit solution"} <ArrowRight size={15} /></button></div></section></section>{modal && <PracticeModal kind={modal.kind} result={modal.result} language={languageLabel} onClose={() => { const wasSubmitted = modal.kind === "submitted"; setModal(null); if (wasSubmitted) onNavigate("/practice"); }} />}</main>;
+  return <main className="problem-page"><button className="back-link" onClick={() => onNavigate("/practice")}>← Back to practice</button><section className="problem-grid"><article className="problem-description"><div className="problem-title"><div><p className="eyebrow">{problem.topic}</p><h1>{problem.title}</h1></div><span className={`level level-${problem.level.toLowerCase()}`}>{problem.level}</span></div><p>{problem.prompt}</p><div className="example-box"><small>EXAMPLE</small><code>Input: {problem.example.input}<br />Output: {problem.example.output}</code></div><div className="problem-tip"><Sparkles size={17} /><div><strong>Coach hint</strong><span>Start by naming the values you need to remember as you scan the input.</span></div></div></article><section className="code-panel"><div className="code-toolbar"><label className="language-select"><Code2 size={16} /><select aria-label="Programming language" value={language} onChange={(event) => changeLanguage(event.target.value)}>{languages.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>{solved && <span className="completed-label"><Check size={14} />Completed</span>}</div><textarea aria-label="Code editor" value={code} onChange={(event) => setCodes((current) => ({ ...current, [language]: event.target.value }))} spellCheck="false" /><div className={`run-output run-output-${lastOutput.tone}`}>{lastOutput.tone === "pass" ? <CheckCircle2 size={15} /> : lastOutput.tone === "fail" ? <X size={15} /> : null}{lastOutput.text}</div><div className="code-actions"><button className="outline-button" onClick={runTests} disabled={Boolean(busy)}><Play size={15} />{busy === "run" ? "Running…" : "Run tests"}</button><button className="button button-small" onClick={submit} disabled={Boolean(busy)}>{busy === "submit" ? "Testing…" : "Submit solution"} <ArrowRight size={15} /></button></div></section></section><GuideChat problem={problem} language={language} languageLabel={languageLabel} code={code} lastOutput={lastOutput} />{modal && <PracticeModal kind={modal.kind} result={modal.result} language={languageLabel} onClose={() => { const wasSubmitted = modal.kind === "submitted"; setModal(null); if (wasSubmitted) onNavigate("/practice"); }} />}</main>;
+}
+
+const GUIDE_QUICK_PROMPTS = [
+  "Give me a small hint",
+  "Find the error in my code",
+  "What edge cases should I check?",
+  "How should I approach this?",
+];
+
+const GUIDE_LEVEL_OPTIONS = [
+  { id: "beginner", label: "Beginner" },
+  { id: "intermediate", label: "Intermediate" },
+  { id: "advanced", label: "Advanced" },
+];
+
+const GUIDE_LANGUAGE_OPTIONS = ["English", "Hindi", "Bengali", "Tamil"];
+
+function renderInlineMarkdown(text) {
+  const tokens = String(text || "").split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  return tokens.map((token, index) => {
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      return <code key={index}>{token.slice(1, -1)}</code>;
+    }
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      return <strong key={index}>{token.slice(2, -2)}</strong>;
+    }
+    return token;
+  });
+}
+
+function GuideMessageText({ content }) {
+  const blocks = String(content || "").split(/(```[\s\S]*?```)/g);
+  return (
+    <div className="guide-text">
+      {blocks.map((block, blockIndex) => {
+        if (block.startsWith("```") && block.endsWith("```")) {
+          const inner = block.slice(3, -3).replace(/^[a-zA-Z0-9_+-]*\n/, "").trim();
+          return <pre key={blockIndex} className="guide-code"><code>{inner}</code></pre>;
+        }
+        const lines = block.split(/\r?\n/);
+        const nodes = [];
+        let listItems = [];
+        const flushList = (keyPrefix) => {
+          if (!listItems.length) return;
+          nodes.push(
+            <ul key={`${keyPrefix}-ul`}>
+              {listItems.map((item, idx) => <li key={idx}>{renderInlineMarkdown(item)}</li>)}
+            </ul>,
+          );
+          listItems = [];
+        };
+        lines.forEach((line, lineIndex) => {
+          const trimmed = line.trim();
+          if (/^[-*]\s+/.test(trimmed)) {
+            listItems.push(trimmed.replace(/^[-*]\s+/, ""));
+          } else {
+            flushList(`${blockIndex}-${lineIndex}`);
+            if (trimmed) {
+              nodes.push(<p key={`${blockIndex}-${lineIndex}`}>{renderInlineMarkdown(trimmed)}</p>);
+            }
+          }
+        });
+        flushList(`${blockIndex}-end`);
+        return nodes;
+      })}
+    </div>
+  );
+}
+
+function GuideChat({ problem, language, languageLabel, code, lastOutput }) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [level, setLevel] = useState("intermediate");
+  const [responseLanguage, setResponseLanguage] = useState("English");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    if (listRef.current && messages.length > 0) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [messages, sending]);
+
+  async function askGuide(text) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed || sending) return;
+    setError("");
+    const nextMessages = [...messages, { role: "user", content: trimmed }];
+    setMessages(nextMessages);
+    setInput("");
+    setSending(true);
+    try {
+      const result = await api("/api/practice/guide", {
+        method: "POST",
+        body: JSON.stringify({
+          problemId: problem.id,
+          language,
+          code,
+          lastOutput,
+          level,
+          responseLanguage,
+          messages: nextMessages.slice(-16),
+        }),
+      });
+      setMessages((current) => [...current, { role: "assistant", content: result.reply }]);
+    } catch (requestError) {
+      setError(requestError.message || "Could not get a hint right now.");
+      setMessages(messages);
+      setInput(trimmed);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    askGuide(input);
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      askGuide(input);
+    }
+  }
+
+  function resetChat() {
+    setMessages([]);
+    setError("");
+    setInput("");
+  }
+
+  return (
+    <section className="guide-section" aria-label="AI Student Guide">
+      <div className="guide-header">
+        <div className="guide-heading">
+          <span className="guide-avatar"><Bot size={18} /></span>
+          <div>
+            <p className="eyebrow">AI STUDENT GUIDE</p>
+            <h2>Tips & error finder — no full solutions</h2>
+          </div>
+        </div>
+        <div className="guide-controls">
+          <select aria-label="Student level" value={level} onChange={(event) => setLevel(event.target.value)}>
+            {GUIDE_LEVEL_OPTIONS.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+          </select>
+          <select aria-label="Answer language" value={responseLanguage} onChange={(event) => setResponseLanguage(event.target.value)}>
+            {GUIDE_LANGUAGE_OPTIONS.map((lang) => <option value={lang} key={lang}>{lang}</option>)}
+          </select>
+          {messages.length > 0 && (
+            <button type="button" className="guide-reset" onClick={resetChat} disabled={sending} aria-label="Clear guide chat" title="Clear chat">
+              <RotateCcw size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="guide-prompts">
+        {GUIDE_QUICK_PROMPTS.map((prompt) => (
+          <button type="button" key={prompt} onClick={() => askGuide(prompt)} disabled={sending}>
+            {prompt}
+          </button>
+        ))}
+        <span className="guide-context">
+          Reads your {languageLabel} editor{lastOutput.tone === "fail" ? " + latest error" : ""}
+        </span>
+      </div>
+
+      <div className="guide-messages" ref={listRef} role="log" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="guide-empty">
+            <Sparkles size={16} />
+            <span>Stuck on <strong>{problem.title}</strong>? Ask for a nudge, a bug check, or an edge case to test. I’ll guide you step by step without giving away the answer.</span>
+          </div>
+        ) : (
+          messages.map((msg, index) => (
+            <article key={index} className={`guide-msg guide-msg-${msg.role}`}>
+              <small>{msg.role === "user" ? "YOU" : "AI GUIDE"}</small>
+              {msg.role === "assistant" ? <GuideMessageText content={msg.content} /> : <p>{msg.content}</p>}
+            </article>
+          ))
+        )}
+        {sending && (
+          <article className="guide-msg guide-msg-assistant guide-thinking">
+            <small>AI GUIDE</small>
+            <p>Thinking of a helpful hint…</p>
+          </article>
+        )}
+      </div>
+
+      {error && <p className="form-error guide-error">{error}</p>}
+
+      <form className="guide-composer" onSubmit={handleSubmit}>
+        <textarea
+          aria-label="Ask the AI Student Guide"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Ask where your bug is, what pattern fits, or what to try next…"
+          rows="2"
+          disabled={sending}
+        />
+        <button className="button button-small" type="submit" disabled={sending || !input.trim()}>
+          <Send size={14} />{sending ? "Sending…" : "Ask guide"}
+        </button>
+      </form>
+    </section>
+  );
 }
 
 function PracticeModal({ kind, result, language, onClose }) {
